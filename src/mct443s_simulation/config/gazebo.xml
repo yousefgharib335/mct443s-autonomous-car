@@ -1,0 +1,60 @@
+<gazebo_extensions>
+  <gazebo>
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>rear_left_wheel_joint</left_joint>
+      <right_joint>rear_right_wheel_joint</right_joint>
+      <wheel_separation>0.2246</wheel_separation>
+      <wheel_radius>0.034</wheel_radius>
+      <topic>/model/mct443s_car/cmd_vel</topic>
+      <odom_topic>/model/mct443s_car/odom</odom_topic>
+      <tf_topic>/model/mct443s_car/tf</tf_topic>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_footprint</child_frame_id>
+      <odom_publish_frequency>30</odom_publish_frequency>
+      <max_linear_acceleration>0.5</max_linear_acceleration>
+      <max_angular_acceleration>2</max_angular_acceleration>
+    </plugin>
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>/model/mct443s_car/joint_states</topic>
+      <joint_name>rear_left_wheel_joint</joint_name>
+      <joint_name>rear_right_wheel_joint</joint_name>
+      <joint_name>front_left_wheel_joint</joint_name>
+      <joint_name>front_right_wheel_joint</joint_name>
+    </plugin>
+    <plugin filename="gz-sim-pose-publisher-system" name="gz::sim::systems::PosePublisher">
+      <publish_link_pose>false</publish_link_pose>
+      <publish_sensor_pose>false</publish_sensor_pose>
+      <publish_collision_pose>false</publish_collision_pose>
+      <publish_visual_pose>false</publish_visual_pose>
+      <publish_model_pose>true</publish_model_pose>
+      <use_pose_vector_msg>true</use_pose_vector_msg>
+      <update_frequency>20</update_frequency>
+    </plugin>
+  </gazebo>
+  <gazebo reference="lane_camera_link">
+    <sensor name="front_camera" type="camera">
+      <always_on>true</always_on>
+      <update_rate>20</update_rate>
+      <topic>/mct443s/camera</topic>
+      <frame_id>camera_optical_frame</frame_id>
+      <camera>
+        <camera_info_topic>/mct443s/camera_info</camera_info_topic>
+        <horizontal_fov>1.48</horizontal_fov>
+        <image><width>320</width><height>240</height><format>R8G8B8</format></image>
+        <clip><near>0.005</near><far>10</far></clip>
+      </camera>
+    </sensor>
+  </gazebo>
+  <gazebo reference="imu_link">
+    <sensor name="imu" type="imu">
+      <always_on>true</always_on>
+      <update_rate>50</update_rate>
+      <topic>/mct443s/imu</topic>
+      <frame_id>imu_link</frame_id>
+    </sensor>
+  </gazebo>
+  <gazebo reference="rear_left_wheel"><mu1>0.85</mu1><mu2>0.65</mu2></gazebo>
+  <gazebo reference="rear_right_wheel"><mu1>0.85</mu1><mu2>0.65</mu2></gazebo>
+  <gazebo reference="front_left_wheel"><mu1>0.4</mu1><mu2>0.3</mu2></gazebo>
+  <gazebo reference="front_right_wheel"><mu1>0.4</mu1><mu2>0.3</mu2></gazebo>
+</gazebo_extensions>

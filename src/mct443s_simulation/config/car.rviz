@@ -1,0 +1,44 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Enabled: true
+      Name: Grid
+      Plane Cell Count: 12
+      Cell Size: 0.1
+      Reference Frame: base_footprint
+    - Class: rviz_default_plugins/RobotModel
+      Enabled: true
+      Name: Car
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+      Visual Enabled: true
+    - Class: rviz_default_plugins/Image
+      Enabled: true
+      Name: Front camera
+      Topic:
+        Value: /camera/image_raw
+        Reliability Policy: Best Effort
+  Enabled: true
+  Global Options:
+    Fixed Frame: odom
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Target Frame: base_link
+      Distance: 0.75
+      Focal Point:
+        X: 0
+        Y: 0
+        Z: 0.04
+      Pitch: 0.45
+      Yaw: 0.55
+Window Geometry:
+  Width: 1160
+  Height: 760

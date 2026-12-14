@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <Wire.h>
 #include <driver/gpio.h>
 #include <math.h>
 #include <stdio.h>
@@ -25,6 +26,20 @@ constexpr uint8_t kRightIn3Pin = 18;       // IN3
 constexpr uint8_t kRightIn4Pin = 19;       // IN4
 constexpr uint8_t kRightEncoderAPin = 34;  // Right encoder A
 constexpr uint8_t kRightEncoderBPin = 35;  // Right encoder B
+
+// MPU6050 on the ESP32-WROOM right header. AD0 low selects 0x68.
+constexpr int kImuSdaPin = 16;
+constexpr int kImuSclPin = 17;
+constexpr uint8_t kImuAddress = 0x68;
+constexpr uint8_t kRegSampleDivider = 0x19;
+constexpr uint8_t kRegConfig = 0x1A;
+constexpr uint8_t kRegGyroConfig = 0x1B;
+constexpr uint8_t kRegAccelConfig = 0x1C;
+constexpr uint8_t kRegAccelXHigh = 0x3B;
+constexpr uint8_t kRegPowerManagement = 0x6B;
+constexpr uint8_t kRegPowerManagement2 = 0x6C;
+constexpr uint8_t kRegWhoAmI = 0x75;
+constexpr uint32_t kImuPeriodMs = 40;
 
 // Set the measured x4 counts per wheel revolution before enabling speed mode.
 constexpr MotorConfig kLeft{
@@ -75,6 +90,9 @@ DRAM_ATTR static const int8_t kStep[16] = {
 };
 Mode mode = Mode::Idle;
 bool pwmReady = false;
+bool imuReady = false;
+bool imuReadFailed = false;
+uint32_t lastImuMs = 0;
 float leftTarget = 0.0f, rightTarget = 0.0f;
 uint32_t lastCommandMs = 0, lastControlUs = 0, lastFeedbackMs = 0;
 char input[64];
@@ -265,6 +283,12 @@ void readCommands() {
   }
 }
 
+void writeSerialFrame(const char *message, int size, size_t capacity) {
+  if (size > 0 && static_cast<size_t>(size) < capacity && Serial.availableForWrite() >= size) {
+    Serial.write(reinterpret_cast<const uint8_t *>(message), size);
+  }
+}
+
 void reportFeedback(uint32_t now) {
   char message[128], l[20], r[20];
   if (left.config.countsPerWheelRev) snprintf(l, sizeof(l), "%.3f", left.speed);
@@ -275,9 +299,74 @@ void reportFeedback(uint32_t now) {
                             static_cast<unsigned long>(now),
                             static_cast<long long>(left.total), static_cast<long long>(right.total),
                             l, r);
-  if (size > 0 && size < static_cast<int>(sizeof(message)) && Serial.availableForWrite() >= size) {
-    Serial.write(reinterpret_cast<const uint8_t *>(message), size);
+  writeSerialFrame(message, size, sizeof(message));
+}
+
+bool writeImuRegister(uint8_t reg, uint8_t value) {
+  Wire.beginTransmission(kImuAddress);
+  Wire.write(reg);
+  Wire.write(value);
+  return Wire.endTransmission() == 0;
+}
+
+bool readImuRegisters(uint8_t reg, uint8_t *data, size_t length) {
+  Wire.beginTransmission(kImuAddress);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(kImuAddress, length) != length) {
+    return false;
   }
+  for (size_t i = 0; i < length; ++i) {
+    data[i] = static_cast<uint8_t>(Wire.read());
+  }
+  return true;
+}
+
+bool beginImu() {
+  if (!Wire.begin(kImuSdaPin, kImuSclPin, 100000)) {
+    return false;
+  }
+  Wire.setTimeOut(5);
+  uint8_t whoAmI;
+  if (!readImuRegisters(kRegWhoAmI, &whoAmI, 1) || whoAmI != 0x68) {
+    return false;
+  }
+  return writeImuRegister(kRegPowerManagement, 0x01)  // Wake and use the X gyro PLL.
+         && writeImuRegister(kRegPowerManagement2, 0x00)
+         && writeImuRegister(kRegConfig, 0x03)       // Enable the low-pass filter.
+         && writeImuRegister(kRegSampleDivider, 4)   // 1 kHz / (1 + 4) = 200 Hz.
+         && writeImuRegister(kRegGyroConfig, 0x00)    // +/-250 degrees/s.
+         && writeImuRegister(kRegAccelConfig, 0x00);  // +/-2 g.
+}
+
+int32_t imuWord(const uint8_t *bytes) {
+  const int32_t value = (static_cast<int32_t>(bytes[0]) << 8) | bytes[1];
+  return value >= 0x8000 ? value - 0x10000 : value;
+}
+
+void reportImu() {
+  uint8_t data[14];
+  const uint32_t now = millis();
+  if (!readImuRegisters(kRegAccelXHigh, data, sizeof(data))) {
+    if (!imuReadFailed) {
+      reportStatus("ERR,IMU_READ");
+    }
+    imuReadFailed = true;
+    return;
+  }
+  imuReadFailed = false;
+  // Skip the two temperature bytes between acceleration and angular rate.
+  constexpr float accelScale = 9.80665f / 16384.0f;
+  constexpr float gyroScale = kTwoPi / (360.0f * 131.0f);
+  char message[96];
+  const int size = snprintf(message, sizeof(message), "I,%lu,%.4f,%.4f,%.4f,%.5f,%.5f,%.5f\n",
+                            static_cast<unsigned long>(now),
+                            imuWord(data) * accelScale,
+                            imuWord(data + 2) * accelScale,
+                            imuWord(data + 4) * accelScale,
+                            imuWord(data + 8) * gyroScale,
+                            imuWord(data + 10) * gyroScale,
+                            imuWord(data + 12) * gyroScale);
+  writeSerialFrame(message, size, sizeof(message));
 }
 
 void setup() {
@@ -286,8 +375,11 @@ void setup() {
   const bool rightReady = beginMotor(right);
   pwmReady = leftReady && rightReady;
   stopMotors();
+  imuReady = beginImu();
+  lastImuMs = millis();
   lastControlUs = micros();
   reportStatus(pwmReady ? "READY" : "ERR,PWM");
+  reportStatus(imuReady ? "OK,IMU" : "ERR,IMU_INIT");
 }
 
 void loop() {
@@ -317,5 +409,9 @@ void loop() {
   if (now - lastFeedbackMs >= kFeedbackMs) {
     lastFeedbackMs = now;
     reportFeedback(now);
+  }
+  if (imuReady && now - lastImuMs >= kImuPeriodMs) {
+    lastImuMs = now;
+    reportImu();
   }
 }

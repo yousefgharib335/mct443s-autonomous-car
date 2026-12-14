@@ -12,7 +12,7 @@ numbers. This is the proposed ESP32 pin map for the firmware. The [Fritzing sket
 
 | Signal | Left motor | Right motor |
 | --- | --- | --- |
-| L298N PWM enable | GPIO25 → ENA | GPIO14 → ENB |
+| L298N PWM enable | GPIO21 → ENA | GPIO22 → ENB |
 | L298N direction | GPIO26 → IN1, GPIO27 → IN2 | GPIO18 → IN3, GPIO19 → IN4 |
 | Encoder A and B | GPIO32 and GPIO33 | GPIO34 and GPIO35 |
 | Motor leads | OUT1 and OUT2 | OUT3 and OUT4 |
@@ -28,6 +28,24 @@ have no internal pull-ups, and the sketch configures all A/B inputs as plain
 inputs. Open-collector signals need appropriate external pull-ups on their
 3.3 V side. See the [ESP32 board pinout](https://docs.espressif.com/projects/arduino-esp32/en/latest/boards/ESP32-DevKitC-1.html)
 and the [L298 datasheet](https://www.st.com/resource/en/datasheet/l298.pdf).
+
+### MPU6050 wiring
+
+| IMU | ESP32-WROOM |
+| --- | --- |
+| SDA | GPIO16 (RX2) |
+| SCL | GPIO17 (TX2) |
+| GND | GND |
+| VCC | 3V3 if the breakout supports a 3.3 V supply |
+| AD0, if exposed | GND for I²C address 0x68 |
+
+Use 3.3 V I²C signals. Check the breakout's regulator and pull-up configuration
+before powering it. Power the IMU before starting the ESP32. With the motor
+battery disconnected, power the ESP32 over USB and open a 115200 baud serial
+monitor on the Pi. Check for lines starting with 'I,' without sending a motor
+command. At rest the gyro outputs should be near zero and the acceleration
+magnitude should be near 9.8 m/s². If startup reports 'ERR,IMU_INIT', check power,
+SDA/SCL and AD0, then reset the ESP32 to retry initialization.
 
 ## Build and bench test
 
@@ -70,8 +88,11 @@ wheel. The Arduino serial port uses 115200 baud, 8 data bits, no parity, and
 | Pi → ESP32 | `V 2.0 2.0` | Signed wheel-speed targets in rad/s, limited to ±8.0 and 50% output duty |
 | Pi → ESP32 | `STOP` | Disable both outputs and clear the targets |
 | ESP32 → Pi | `E,ms,left_ticks,right_ticks,left_rad_s,right_rad_s` | Feedback at up to 10 Hz, with cumulative signed counts. A wheel speed is `NA` until its encoder calibration is set. |
-| ESP32 → Pi | `READY`, `OK,STOP`, or `ERR,<reason>` | Status or rejection |
+| ESP32 → Pi | `I,ms,ax,ay,az,gx,gy,gz` | IMU samples at up to 25 Hz. Acceleration is in m/s² and angular velocity is in rad/s, in the IMU board axes. |
+| ESP32 → Pi | `READY`, `OK,STOP`, `OK,IMU`, or `ERR,<reason>` | Status or rejection. `ERR,IMU_READ` marks a failed read. |
 
 The ROS-to-serial bridge on the Pi is a separate piece. It should translate
 `/cmd_vel` into two wheel-speed targets and use the returned encoder ticks to
-publish wheel odometry.
+publish wheel odometry. IMU frames contain acceleration and angular velocity.
+The Pi must estimate orientation before publishing the quaternion consumed by
+the current navigation controllers.

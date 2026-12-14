@@ -8,8 +8,7 @@ wheel-speed targets.
 ## Wiring assumptions
 
 The pin map is for a classic ESP32-WROOM-32 Dev Module. GPIO numbers are ESP32
-numbers. This is the proposed ESP32 pin map for the firmware. The existing
-Fritzing sketch routes the signals to the Pi.
+numbers. This is the proposed ESP32 pin map for the firmware. The [Fritzing sketch](../../hardware/Pi%20and%20ESP32%20-%20Car%20Connections.fzz) shows the direct encoder and motor control connections to the ESP32 without GPIO callouts.
 
 | Signal | Left motor | Right motor |
 | --- | --- | --- |

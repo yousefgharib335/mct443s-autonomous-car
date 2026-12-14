@@ -11,10 +11,30 @@ struct MotorConfig {
   float kp, ki;
 };
 
-// GPIO numbers for a classic ESP32 Dev Module (ESP32-WROOM-32).
+// GPIO numbers on the ESP32 Dev Module (ESP32-WROOM-32).
+// Left motor: L298N channel A (OUT1 and OUT2).
+constexpr uint8_t kLeftEnablePin = 25;    // ENA (PWM)
+constexpr uint8_t kLeftIn1Pin = 26;       // IN1
+constexpr uint8_t kLeftIn2Pin = 27;       // IN2
+constexpr uint8_t kLeftEncoderAPin = 32;  // Left encoder A
+constexpr uint8_t kLeftEncoderBPin = 33;  // Left encoder B
+
+// Right motor: L298N channel B (OUT3 and OUT4).
+constexpr uint8_t kRightEnablePin = 14;    // ENB (PWM)
+constexpr uint8_t kRightIn3Pin = 18;       // IN3
+constexpr uint8_t kRightIn4Pin = 19;       // IN4
+constexpr uint8_t kRightEncoderAPin = 34;  // Right encoder A
+constexpr uint8_t kRightEncoderBPin = 35;  // Right encoder B
+
 // Set the measured x4 counts per wheel revolution before enabling speed mode.
-constexpr MotorConfig kLeft  {25, 26, 27, 32, 33, 1, 1, 0, 0.0f, 0.0f};
-constexpr MotorConfig kRight {14, 18, 19, 34, 35, 1, 1, 0, 0.0f, 0.0f};
+constexpr MotorConfig kLeft{
+  kLeftEnablePin, kLeftIn1Pin, kLeftIn2Pin, kLeftEncoderAPin, kLeftEncoderBPin,
+  1, 1, 0, 0.0f, 0.0f
+};
+constexpr MotorConfig kRight{
+  kRightEnablePin, kRightIn3Pin, kRightIn4Pin, kRightEncoderAPin, kRightEncoderBPin,
+  1, 1, 0, 0.0f, 0.0f
+};
 constexpr uint32_t kPwmHz = 10000;
 constexpr uint8_t kPwmBits = 8;
 constexpr uint32_t kControlUs = 20000;

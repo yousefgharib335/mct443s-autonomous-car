@@ -1,9 +1,8 @@
 # ESP32 dual-motor controller
 
 The Arduino sketch controls both rear DC motors through an L298N and reads their
-quadrature encoders. Connect the Raspberry Pi to the ESP32 with a USB data cable.
-The Pi remains responsible for navigation and converting chassis commands to
-wheel-speed targets.
+quadrature encoders and the MPU6050 IMU. It streams telemetry as soon as it starts.
+For the bench test, connect the ESP32 directly to a laptop over USB.
 
 ## Wiring assumptions
 
@@ -40,14 +39,20 @@ and the [L298 datasheet](https://www.st.com/resource/en/datasheet/l298.pdf).
 | AD0, if exposed | GND for I²C address 0x68 |
 
 Use 3.3 V I²C signals. Check the breakout's regulator and pull-up configuration
-before powering it. Power the IMU before starting the ESP32. With the motor
-battery disconnected, power the ESP32 over USB and open a 115200 baud serial
-monitor on the Pi. Check for lines starting with 'I,' without sending a motor
-command. At rest the gyro outputs should be near zero and the acceleration
-magnitude should be near 9.8 m/s². If startup reports 'ERR,IMU_INIT', check power,
-SDA/SCL and AD0, then reset the ESP32 to retry initialization.
+before powering it. Power the IMU before starting the ESP32.
 
-## Build and bench test
+### IMU bench test with a laptop
+
+1. Disconnect the motor battery. With USB unplugged, wire the IMU to the ESP32.
+2. Plug the ESP32 directly into the laptop with a USB data cable. Upload the
+   sketch from Arduino IDE with **ESP32 Dev Module** and the ESP32's port selected.
+3. Open Arduino IDE's Serial Monitor at **115200 baud**. The ESP32 sends lines
+   starting with 'I,' automatically. Leave the command field empty.
+4. Keep the IMU still. Gyro readings should be near zero and the acceleration
+   magnitude should be near 9.8 m/s². If you see 'ERR,IMU_INIT', check power,
+   SDA, SCL, and AD0, then reset the ESP32.
+
+## Motor bench test
 
 Open `mct443s_motor_controller/mct443s_motor_controller.ino` in Arduino IDE and
 select **ESP32 Dev Module** with Arduino-ESP32 3.x. Select the board's USB port
@@ -60,7 +65,7 @@ Use Serial Monitor at **115200 baud** with **Newline** selected:
 - `P 0 0.20` briefly commands the right wheel at 20% PWM duty.
 - `STOP` immediately disables the motor outputs. The wheels coast.
 - The ESP32 disables both outputs when it goes 300 ms without a valid motion
-  command. For sustained operation the Pi must resend commands periodically,
+  command. For sustained operation the serial host must resend commands periodically,
   for example at 20 Hz.
 
 Check that positive PWM rotates each wheel forward. Adjust its `motorSign`
@@ -80,16 +85,16 @@ assuming the encoder resolution or gains of your motors.
 
 Newline-delimited ASCII. Positive commands represent forward motion for each
 wheel. The Arduino serial port uses 115200 baud, 8 data bits, no parity, and
-1 stop bit. The Pi should allow for a possible reset when opening the port.
+1 stop bit. The serial host should allow for a possible reset when opening the port.
 
 | Direction | Message | Meaning |
 | --- | --- | --- |
-| Pi → ESP32 | `P 0.20 0.20` | Signed PWM duty fractions for bench testing, limited to ±0.25 |
-| Pi → ESP32 | `V 2.0 2.0` | Signed wheel-speed targets in rad/s, limited to ±8.0 and 50% output duty |
-| Pi → ESP32 | `STOP` | Disable both outputs and clear the targets |
-| ESP32 → Pi | `E,ms,left_ticks,right_ticks,left_rad_s,right_rad_s` | Feedback at up to 10 Hz, with cumulative signed counts. A wheel speed is `NA` until its encoder calibration is set. |
-| ESP32 → Pi | `I,ms,ax,ay,az,gx,gy,gz` | IMU samples at up to 25 Hz. Acceleration is in m/s² and angular velocity is in rad/s, in the IMU board axes. |
-| ESP32 → Pi | `READY`, `OK,STOP`, `OK,IMU`, or `ERR,<reason>` | Status or rejection. `ERR,IMU_READ` marks a failed read. |
+| Host → ESP32 | `P 0.20 0.20` | Signed PWM duty fractions for bench testing, limited to ±0.25 |
+| Host → ESP32 | `V 2.0 2.0` | Signed wheel-speed targets in rad/s, limited to ±8.0 and 50% output duty |
+| Host → ESP32 | `STOP` | Disable both outputs and clear the targets |
+| ESP32 → Host | `E,ms,left_ticks,right_ticks,left_rad_s,right_rad_s` | Feedback at up to 10 Hz, with cumulative signed counts. A wheel speed is `NA` until its encoder calibration is set. |
+| ESP32 → Host | `I,ms,ax,ay,az,gx,gy,gz` | IMU samples at up to 25 Hz. Acceleration is in m/s² and angular velocity is in rad/s, in the IMU board axes. |
+| ESP32 → Host | `READY`, `OK,STOP`, `OK,IMU`, or `ERR,<reason>` | Status or rejection. `ERR,IMU_READ` marks a failed read. |
 
 The ROS-to-serial bridge on the Pi is a separate piece. It should translate
 `/cmd_vel` into two wheel-speed targets and use the returned encoder ticks to

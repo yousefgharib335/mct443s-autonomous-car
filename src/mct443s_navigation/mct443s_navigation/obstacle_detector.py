@@ -6,7 +6,7 @@ from geometry_msgs.msg import Pose, PoseArray
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import LaserScan
+from sensor_msgs.msg import LaserScan, Range
 
 
 def scan_clusters(scan):
@@ -31,7 +31,20 @@ class ObstacleDetector(Node):
     def __init__(self):
         super().__init__('obstacle_detector')
         self.obstacles = self.create_publisher(PoseArray, 'obstacles/detected', 1)
+        # Only the sensor in use publishes, either the LiDAR or the ultrasonic.
         self.create_subscription(LaserScan, 'scan', self.on_scan, qos_profile_sensor_data)
+        self.create_subscription(Range, 'ultrasonic/range', self.on_range, qos_profile_sensor_data)
+
+    def on_range(self, message):
+        result = PoseArray()
+        result.header = message.header
+        if math.isfinite(message.range) and message.min_range <= message.range < message.max_range:
+            # The echo has no direction, so place it straight ahead.
+            obstacle = Pose()
+            obstacle.position.x = message.range
+            obstacle.orientation.w = 1.0
+            result.poses.append(obstacle)
+        self.obstacles.publish(result)
 
     def on_scan(self, scan):
         angles = (scan.angle_min, scan.angle_increment)

@@ -37,15 +37,27 @@ class Task2Controller(Node):
     lane_centers = {'right': -0.2, 'left': 0.2}
     sensor_timeout = 0.45
     course_length = 10.0
-    lidar_mount_x = 0.185
-    switch_range = 1.83
+    finish_margin = 0.03  # Drive this far past the line, to cover odometry error.
     lookahead = 0.22
+    # Corrections per camera frame. They cancel gyro drift over several seconds.
+    camera_position_gain = 0.025
+    camera_heading_gain = 0.075
+    max_camera_error = 0.10
 
     def __init__(self):
         super().__init__('task2_controller')
         self.speed = self.declare_parameter('forward_speed', 0.15).value
         self.y = self.declare_parameter('start_y', -0.2).value
         self.start_yaw = self.declare_parameter('start_yaw', 0.0).value
+        # Obstacle sensor position ahead of base_link, and the range that starts a lane change.
+        self.sensor_mount_x = self.declare_parameter('sensor_mount_x', 0.1398).value
+        self.switch_range = self.declare_parameter('switch_range', 1.10).value
+        # Floor half-width in view and distance ahead of base_link, at the detection rows.
+        self.view_half_width = self.declare_parameter('view_half_width', 0.36).value
+        self.view_distance = self.declare_parameter('view_distance', 0.55).value
+        # The tape ends at the finish, so the camera loses it this far before the line.
+        self.finish_view = self.declare_parameter('finish_view_distance', 0.85).value
+        self.heading_correction = 0.0
         if not 0.0 < self.speed <= 0.25:
             raise ValueError('Task 2 forward_speed must be greater than 0 and at most 0.25 m/s.')
         self.x = 0.0
@@ -69,6 +81,20 @@ class Task2Controller(Node):
     def on_center(self, message):
         center = message.point.x
         self.center = (center, time.monotonic()) if -1 <= center <= 1 else None
+        if self.center is not None:
+            self.correct_from_camera(center)
+
+    def correct_from_camera(self, center):
+        """Pull the drifting gyro and odometry estimate toward the lane the camera sees."""
+        if self.imu is None or self.change is not None or self.finished:
+            return
+        yaw, stamp = self.imu
+        expected = self.y - self.lane_centers[self.lane] + self.view_distance * math.sin(yaw)
+        error = center * self.view_half_width - expected
+        error = max(-self.max_camera_error, min(self.max_camera_error, error))
+        self.y += self.camera_position_gain * error
+        self.heading_correction += self.camera_heading_gain * error
+        self.imu = (wrap(yaw + self.camera_heading_gain * error), stamp)
 
     def on_imu(self, message):
         q = message.orientation
@@ -78,7 +104,8 @@ class Task2Controller(Node):
             return
         if self.imu_origin is None:
             self.imu_origin = yaw
-        self.imu = (wrap(yaw - self.imu_origin + self.start_yaw), time.monotonic())
+        heading = yaw - self.imu_origin + self.start_yaw + self.heading_correction
+        self.imu = (wrap(heading), time.monotonic())
 
     def on_odometry(self, message):
         p = message.pose.pose.position
@@ -115,7 +142,7 @@ class Task2Controller(Node):
         target_y = self.lane_centers[self.lane]
         in_lane = any(
             0.0 < x <= self.switch_range and
-            abs(self.y + (x + self.lidar_mount_x) * math.sin(yaw) + y * math.cos(yaw) - target_y) < .15
+            abs(self.y + (x + self.sensor_mount_x) * math.sin(yaw) + y * math.cos(yaw) - target_y) < .15
             for x, y in positions
         )
         self.in_lane_obstacle_count = self.in_lane_obstacle_count + 1 if in_lane else 0
@@ -134,7 +161,7 @@ class Task2Controller(Node):
     def motion(self):
         command = Twist()
         now = time.monotonic()
-        if self.x >= self.course_length or self.finished:
+        if self.x >= self.course_length + self.finish_margin or self.finished:
             self.finished = True
             self.set_state('finished')
             return command
@@ -170,15 +197,12 @@ class Task2Controller(Node):
         if self.change is not None:
             self.set_state(f'switching_{self.lane}')
             goal = self.change.lateral_target(self.x + self.lookahead)
-            camera_adjustment = 0.0
         elif camera_fresh:
             self.set_state(f'following_{self.lane}')
             goal = target_y
-            camera_adjustment = -0.65 * self.center[0]
-        elif self.changes_completed == 2 and self.course_length - self.x <= 0.85:
+        elif self.changes_completed == 2 and self.course_length - self.x <= self.finish_view:
             self.set_state('approaching_finish')
             goal = target_y
-            camera_adjustment = 0.0
         else:
             self.set_state('waiting_for_lane')
             return command
@@ -187,7 +211,7 @@ class Task2Controller(Node):
         angle = wrap(math.atan2(lateral, self.lookahead) - yaw)
         pursuit = 2.0 * self.speed * math.sin(angle) / math.hypot(self.lookahead, lateral)
         command.linear.x = self.speed
-        command.angular.z = max(-0.8, min(0.8, pursuit + camera_adjustment))
+        command.angular.z = max(-0.8, min(0.8, pursuit))
         return command
 
     def update(self):

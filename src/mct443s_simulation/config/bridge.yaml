@@ -45,7 +45,7 @@
   qos_profile: SENSOR_DATA
   frame_id: camera_optical_frame
 
-- ros_topic_name: /imu/data
+- ros_topic_name: /imu/raw
   gz_topic_name: /mct443s/imu
   ros_type_name: sensor_msgs/msg/Imu
   gz_type_name: gz.msgs.IMU

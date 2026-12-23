@@ -1,0 +1,52 @@
+{
+  "image_size": [
+    640,
+    360
+  ],
+  "coordinates": "x right of the camera, y forward from the camera; metres",
+  "pixel_to_ground_m": [
+    [
+      -0.003695109221073723,
+      -3.6720698304121905e-05,
+      1.2832924027577124
+    ],
+    [
+      -0.00016117003699114236,
+      0.0008418871983958251,
+      -2.260761726497655
+    ],
+    [
+      -1.6475423581338227e-20,
+      -0.025334599633725134,
+      1.0
+    ]
+  ],
+  "reference_x_m": -0.0009125745307226457,
+  "lens": {
+    "image_size": [
+      640,
+      360
+    ],
+    "f_px": 600.5675383662859,
+    "view_angle_deg": 56.1,
+    "k1": 0.0,
+    "k2": 0.0,
+    "p1": 0.0,
+    "p2": 0.0,
+    "k3": 0.0,
+    "error_px": 0.5576693570350272,
+    "views": 20,
+    "parts_covered": 9,
+    "board_corners": [
+      9,
+      7
+    ],
+    "note": "View angle from the 22:39 chessboard run with the bending left out: the bending was not well measured (k2 changed a lot between halves of the views) and leaving it out made almost no difference to the error (0.57 against 0.56 px). The measured values are in lens_calibration.json.measured_2239."
+  },
+  "camera": {
+    "fov_deg": 56.10000000000001,
+    "tilt_deg": 13.169833499648703,
+    "turn_deg": -2.497494132048446,
+    "height_m": 0.14215124790887776
+  }
+}

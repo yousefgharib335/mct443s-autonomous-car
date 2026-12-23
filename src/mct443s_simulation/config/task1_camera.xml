@@ -1,9 +1,9 @@
-<!-- Simulation mount adjustment, preserving the CAD camera mesh and its joint. -->
+<!-- Lane camera. track.launch.py sets the joint origin from the camera_pitch_deg argument. -->
 <camera_mount>
   <link name="lane_camera_link"/>
   <joint name="lane_camera_mount" type="fixed">
-    <parent link="camera_link"/>
+    <parent link="base_link"/>
     <child link="lane_camera_link"/>
-    <origin xyz="0.005 0 0" rpy="0 -0.777320569 0"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
   </joint>
 </camera_mount>

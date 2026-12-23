@@ -3,8 +3,8 @@
     <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
       <left_joint>rear_left_wheel_joint</left_joint>
       <right_joint>rear_right_wheel_joint</right_joint>
-      <wheel_separation>0.2246</wheel_separation>
-      <wheel_radius>0.034</wheel_radius>
+      <wheel_separation>0.2214</wheel_separation>
+      <wheel_radius>0.0325</wheel_radius>
       <topic>/model/mct443s_car/cmd_vel</topic>
       <odom_topic>/model/mct443s_car/odom</odom_topic>
       <tf_topic>/model/mct443s_car/tf</tf_topic>
@@ -37,11 +37,14 @@
       <update_rate>20</update_rate>
       <topic>/mct443s/camera</topic>
       <frame_id>camera_optical_frame</frame_id>
+      <!-- View angle and picture shape measured on the real webcam: 56.1 degrees, 16:9.
+           The car uses 640x360. Half that size shows the same view without overloading ROS. -->
       <camera>
         <camera_info_topic>/mct443s/camera_info</camera_info_topic>
-        <horizontal_fov>1.48</horizontal_fov>
-        <image><width>320</width><height>240</height><format>R8G8B8</format></image>
+        <horizontal_fov>0.9791</horizontal_fov>
+        <image><width>320</width><height>180</height><format>R8G8B8</format></image>
         <clip><near>0.005</near><far>10</far></clip>
+        <noise><type>gaussian</type><mean>0</mean><stddev>0.02</stddev></noise>
       </camera>
     </sensor>
   </gazebo>
@@ -51,6 +54,14 @@
       <update_rate>50</update_rate>
       <topic>/mct443s/imu</topic>
       <frame_id>imu_link</frame_id>
+      <!-- MPU6050-class gyro. Each run draws a new constant bias around 0.02 rad/s. -->
+      <imu>
+        <angular_velocity>
+          <x><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev><bias_mean>0.02</bias_mean><bias_stddev>0.005</bias_stddev></noise></x>
+          <y><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev><bias_mean>0.02</bias_mean><bias_stddev>0.005</bias_stddev></noise></y>
+          <z><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev><bias_mean>0.02</bias_mean><bias_stddev>0.005</bias_stddev><dynamic_bias_stddev>0.0001</dynamic_bias_stddev><dynamic_bias_correlation_time>300</dynamic_bias_correlation_time></noise></z>
+        </angular_velocity>
+      </imu>
     </sensor>
   </gazebo>
   <gazebo reference="rear_left_wheel"><mu1>0.85</mu1><mu2>0.65</mu2></gazebo>

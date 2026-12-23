@@ -14,17 +14,21 @@ from .lane_math import quaternion_yaw, steering
 
 
 class LaneController(Node):
+    period = 0.05
+
     def __init__(self):
         super().__init__('lane_controller')
         self.speed = self.declare_parameter('forward_speed', 0.15).value
         self.lateral_gain = self.declare_parameter('lateral_gain', 0.9).value
         self.heading_gain = self.declare_parameter('heading_gain', 0.5).value
+        self.drift_gain = self.declare_parameter('drift_gain', 0.2).value
         self.max_turn = self.declare_parameter('max_turn_rate', 0.8).value
         self.timeout = self.declare_parameter('sensor_timeout', 0.4).value
         self.course_length = self.declare_parameter('course_length', 0.0).value
         self.finish_distance = self.declare_parameter('finish_heading_distance', 0.0).value
         settings = (
-            self.speed, self.lateral_gain, self.heading_gain, self.max_turn, self.timeout,
+            self.speed, self.lateral_gain, self.heading_gain, self.drift_gain,
+            self.max_turn, self.timeout,
             self.course_length, self.finish_distance,
         )
         if not all(math.isfinite(value) and value >= 0.0 for value in settings):
@@ -47,7 +51,7 @@ class LaneController(Node):
         self.create_subscription(Imu, 'imu/data', self.on_imu, qos_profile_sensor_data)
         if self.course_length > 0.0:
             self.create_subscription(Odometry, 'odom', self.on_odometry, qos_profile_sensor_data)
-        self.create_timer(0.05, self.publish_command, clock=Clock(clock_type=ClockType.STEADY_TIME))
+        self.create_timer(self.period, self.publish_command, clock=Clock(clock_type=ClockType.STEADY_TIME))
 
     def on_center(self, point):
         self.center = (point.point.x, time.monotonic()) if -1 <= point.point.x <= 1 else None
@@ -93,6 +97,8 @@ class LaneController(Node):
             if center_fresh:
                 if self.reference_yaw is None:
                     self.reference_yaw = yaw
+                # A steady camera offset means the gyro heading has drifted.
+                self.reference_yaw -= self.drift_gain * self.center[0] * self.period
                 self.finish_yaw = yaw
                 command.linear.x = self.speed
                 command.angular.z = steering(

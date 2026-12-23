@@ -1,0 +1,21 @@
+{
+  "image_size": [
+    640,
+    360
+  ],
+  "f_px": 600.5675383662859,
+  "view_angle_deg": 56.1,
+  "k1": 0.0,
+  "k2": 0.0,
+  "p1": 0.0,
+  "p2": 0.0,
+  "k3": 0.0,
+  "error_px": 0.5576693570350272,
+  "views": 20,
+  "parts_covered": 9,
+  "board_corners": [
+    9,
+    7
+  ],
+  "note": "View angle from the 22:39 chessboard run with the bending left out: the bending was not well measured (k2 changed a lot between halves of the views) and leaving it out made almost no difference to the error (0.57 against 0.56 px). The measured values are in lens_calibration.json.measured_2239."
+}

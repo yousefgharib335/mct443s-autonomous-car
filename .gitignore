@@ -2,3 +2,6 @@
 /install/
 /log/
 __pycache__/
+/car/pi/logs/
+/car/pi/calibration_picture.png
+/car/pi/lens_views.json

@@ -16,8 +16,10 @@ setup(
     entry_points={
         'console_scripts': [
             'lane_detector = mct443s_navigation.lane_detector:main',
+            'ultrasonic_sim = mct443s_navigation.ultrasonic_sim:main',
             'obstacle_detector = mct443s_navigation.obstacle_detector:main',
             'task2_controller = mct443s_navigation.task2_controller:main',
+            'imu_heading = mct443s_navigation.imu_heading:main',
             'lane_controller = mct443s_navigation.lane_controller:main',
         ],
     },

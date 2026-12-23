@@ -195,7 +195,7 @@ each lane change, which the car drives on gyro and wheel odometry:
 The model in `mct443s_description` was exported from the Autodesk Inventor
 assembly `cad for ros.iam` on 2026-12-23. It is 30.6 cm long, 25.1 cm wide and
 15.9 cm high, with 65 mm wheels. The masses are estimates, because the CAD
-parts have no real materials. The simulated ultrasonic
+parts had no materials when it was exported. The simulated ultrasonic
 measures from the HC-SR04's place in the CAD.
 
 ### Sensor noise

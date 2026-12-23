@@ -9,7 +9,7 @@
 | `matlab/` | MATLAB and Simulink simulation of both tasks, the optional part of the project. Start with [matlab/README.md](matlab/README.md). |
 | `results/` | Videos, plots, data and ROS node graphs of one recorded simulation run per task. |
 | `cad/` | Autodesk Inventor model of the car. |
-| `hardware/` | Fritzing wiring diagram that matches the ESP32 sketches. |
+| `hardware/` | Fritzing wiring diagram that matches the ESP32 sketches, and a picture of it. |
 
 The real car is described in [car/README.md](car/README.md). The rest of this
 page is about the simulation.

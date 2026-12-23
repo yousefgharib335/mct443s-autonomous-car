@@ -5,3 +5,8 @@ __pycache__/
 /car/pi/logs/
 /car/pi/calibration_picture.png
 /car/pi/lens_views.json
+/matlab/**/*.mat
+/matlab/**/slprj/
+/matlab/**/*.slxc
+/matlab/**/*_log.txt
+/matlab/simulink_results/extra_tests/*.slx

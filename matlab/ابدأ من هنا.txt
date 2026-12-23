@@ -1,0 +1,24 @@
+ابدأ من هنا — محاكاة MCT443s على MATLAB و Simulink
+
+1) افتح MATLAB، وخلي Current Folder هو الفولدر ده.
+2) في Command Window شغّل بالترتيب:
+
+   runSanityChecks
+   runTask1
+   runTask2
+   runSimulinkTasks
+
+3) النتائج بتتحفظ في:
+   - results            نتايج السكريبتات
+   - simulink_results   نتايج Simulink
+
+4) لو عايز التشغيل أسرع من غير حركة على الشاشة، افتح parameters.m وغيّر:
+   p.animate = true;
+   إلى:
+   p.animate = false;
+
+ملاحظات:
+- موديل Simulink موجود: MCT443s_AMR_Final.slx، ومحتاج R2024b أو أحدث.
+- حساس العوائق الافتراضي هو ultrasonic. لاستخدام LiDAR:
+  runTask2(struct('obstacleSensor','lidar'))
+- لو ظهر Error، انسخ نص الخطأ كامل من Command Window.

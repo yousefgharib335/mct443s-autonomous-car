@@ -1,0 +1,39 @@
+==========================================================================
+  MCT443s FINAL — MATLAB vs Simulink Quantitative Comparison
+  Current-position reference
+==========================================================================
+
+--- TASK 1: Camera-based Lane Following ---
+Metric                               | MATLAB             | Simulink Final    
+-------------------------------------+--------------------+-------------------
+Completion time                      |           66.667 s |           66.720 s
+Lateral RMSE (current-pos, 300 Hz)   |           0.0072 m |           0.0072 m
+Lateral RMSE (current-pos, 20 Hz)    |           0.0073 m |           0.0072 m
+Max |err| (current-pos, 300 Hz)      |           0.0300 m |           0.0300 m
+Speed tracking RMSE                  |         0.0041 m/s |         0.0059 m/s
+Min outer-boundary clearance         |           0.0335 m |           0.0334 m
+Collision events                     |                  0 |                  0
+Outer boundary violations (events)   |                  0 |                  0
+Final (x, y) m                       | (10.0003,  0.0000) | (10.0003, -0.0000)
+Final heading                        |         -0.005 deg |         -0.022 deg
+VALIDATION                           |               PASS |               PASS
+
+--- TASK 2: Sensor-triggered Obstacle Avoidance ---
+Metric                               | MATLAB             | Simulink Final    
+-------------------------------------+--------------------+-------------------
+Completion time                      |           67.640 s |           67.703 s
+Lateral RMSE (current-pos, 300 Hz)   |           0.0023 m |           0.0013 m
+Lateral RMSE (current-pos, 20 Hz)    |           0.0023 m |           0.0015 m
+Max |err| (current-pos, 300 Hz)      |           0.0068 m |           0.0049 m
+Max |err| (current-pos, 20 Hz)       |           0.0068 m |           0.0049 m
+Speed tracking RMSE                  |         0.0041 m/s |         0.0059 m/s
+Min obstacle clearance (SAT)         |           0.1632 m |           0.1649 m
+Min outer-boundary clearance         |           0.0571 m |           0.0563 m
+Collision events                     |                  0 |                  0
+Outer boundary violations (events)   |                  0 |                  0
+Center-line crossings (info)         |                  2 |                  2
+Lane changes completed               |                  2 |                  2
+Final (x, y) m                       | (10.0005, -0.1999) | (10.0004, -0.2000)
+Final heading                        |          0.027 deg |         -0.020 deg
+Odometry RMSE (XY), uncorrected      |   N/A (not logged) |           0.0028 m
+VALIDATION                           |               PASS |               PASS

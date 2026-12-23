@@ -30,7 +30,11 @@ function [v, omega, yRef, nChanges, mode] = slNavigation( ...
     mode = 0.0;
 
     if task == 1
-        if cameraFound && sensorsFresh
+        if cameraFound && sensorsFresh && strcmp(pCached.poseEstimator,'ekf')
+            [v, omega, state] = task1EkfController( ...
+                estimate, cameraError, true, yaw, state, pCached);
+            mode = 1.0;
+        elseif cameraFound && sensorsFresh
             [v, omega] = task1Controller(cameraError, yaw, 0, pCached);
             mode = 1.0;
         else

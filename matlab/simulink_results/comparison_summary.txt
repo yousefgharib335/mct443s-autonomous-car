@@ -7,33 +7,33 @@
 Metric                               | MATLAB             | Simulink Final    
 -------------------------------------+--------------------+-------------------
 Completion time                      |           66.667 s |           66.720 s
-Lateral RMSE (current-pos, 300 Hz)   |           0.0072 m |           0.0072 m
-Lateral RMSE (current-pos, 20 Hz)    |           0.0073 m |           0.0072 m
+Lateral RMSE (current-pos, 300 Hz)   |           0.0069 m |           0.0069 m
+Lateral RMSE (current-pos, 20 Hz)    |           0.0069 m |           0.0069 m
 Max |err| (current-pos, 300 Hz)      |           0.0300 m |           0.0300 m
 Speed tracking RMSE                  |         0.0041 m/s |         0.0059 m/s
-Min outer-boundary clearance         |           0.0335 m |           0.0333 m
+Min outer-boundary clearance         |           0.0332 m |           0.0329 m
 Collision events                     |                  0 |                  0
 Outer boundary violations (events)   |                  0 |                  0
-Final (x, y) m                       | (10.0003,  0.0000) | (10.0003, -0.0001)
-Final heading                        |         -0.005 deg |         -0.008 deg
+Final (x, y) m                       | (10.0003, -0.0001) | (10.0003, -0.0001)
+Final heading                        |          0.000 deg |         -0.021 deg
 VALIDATION                           |               PASS |               PASS
 
 --- TASK 2: Sensor-triggered Obstacle Avoidance ---
 Metric                               | MATLAB             | Simulink Final    
 -------------------------------------+--------------------+-------------------
-Completion time                      |           67.647 s |           67.710 s
-Lateral RMSE (current-pos, 300 Hz)   |           0.0017 m |           0.0014 m
-Lateral RMSE (current-pos, 20 Hz)    |           0.0017 m |           0.0015 m
-Max |err| (current-pos, 300 Hz)      |           0.0051 m |           0.0046 m
-Max |err| (current-pos, 20 Hz)       |           0.0051 m |           0.0044 m
+Completion time                      |           67.640 s |           67.697 s
+Lateral RMSE (current-pos, 300 Hz)   |           0.0022 m |           0.0020 m
+Lateral RMSE (current-pos, 20 Hz)    |           0.0022 m |           0.0023 m
+Max |err| (current-pos, 300 Hz)      |           0.0074 m |           0.0075 m
+Max |err| (current-pos, 20 Hz)       |           0.0074 m |           0.0075 m
 Speed tracking RMSE                  |         0.0041 m/s |         0.0059 m/s
-Min obstacle clearance (SAT)         |           0.1634 m |           0.1665 m
-Min outer-boundary clearance         |           0.0557 m |           0.0556 m
+Min obstacle clearance (SAT)         |           0.1615 m |           0.1628 m
+Min outer-boundary clearance         |           0.0548 m |           0.0551 m
 Collision events                     |                  0 |                  0
 Outer boundary violations (events)   |                  0 |                  0
 Center-line crossings (info)         |                  2 |                  2
 Lane changes completed               |                  2 |                  2
-Final (x, y) m                       | (10.0005, -0.2002) | (10.0005, -0.2001)
-Final heading                        |          0.021 deg |         -0.029 deg
-Odometry RMSE (XY), uncorrected      |   N/A (not logged) |           0.0099 m
+Final (x, y) m                       | (10.0004, -0.1999) | (10.0002, -0.1999)
+Final heading                        |         -0.026 deg |         -0.033 deg
+Odometry RMSE (XY), uncorrected      |   N/A (not logged) |           0.0070 m
 VALIDATION                           |               PASS |               PASS

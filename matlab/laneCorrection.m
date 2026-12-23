@@ -4,6 +4,11 @@ function [pose, state] = laneCorrection(estimate, cameraError, useCamera, state,
 % far it really is from the lane centre, and each frame pulls the lateral
 % position and the heading a little toward that (task2_controller.py).
 % ESTIMATE is the uncorrected pose; POSE is the corrected one.
+% With p.poseEstimator = 'ekf' (the default), an Extended Kalman Filter does this instead.
+    if strcmp(p.poseEstimator, 'ekf')
+        [pose, state] = ekfCorrection(estimate, cameraError, useCamera, state, p);
+        return;
+    end
     c = cos(state.headingCorrection);
     s = sin(state.headingCorrection);
     step = estimate(1:2) - state.previousEstimate(1:2);

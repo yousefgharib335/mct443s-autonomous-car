@@ -57,6 +57,9 @@ function [cameraError, found, debug] = laneDetection(imageGray, p)
     if found
         centrePixel = median(selectedCentres);
         cameraError = 2*(centrePixel-1)/(W-1)-1;
+        if p.cameraNoiseStd > 0
+            cameraError = cameraError + p.cameraNoiseStd*randn;
+        end
         meanSeparation = median(selectedSeparations);
     else
         centrePixel = NaN;

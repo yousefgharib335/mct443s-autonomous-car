@@ -87,6 +87,8 @@ function recordVideo(task, outputFile, frameTimes)
     % ---- Live values ----
     panel(fig,[0.700 0.640 0.290 0.345],dark);
     titles = {'Task 1: lane following','Task 2: two lanes, obstacles'};
+    useEkf = isfield(p,'poseEstimator') && strcmp(p.poseEstimator,'ekf');
+    if useEkf, titles = {'Task 1: lane following, EKF','Task 2: two lanes, EKF'}; end
     label(fig,[0.708 0.935 0.28 0.042],titles{task},15,'bold');
     values = label(fig,[0.708 0.645 0.28 0.285],'',13,'normal');
 
@@ -146,6 +148,10 @@ function recordVideo(task, outputFile, frameTimes)
             if isempty(state), state = 'starting'; end
             state(1) = upper(state(1));
             lines = [lines, {echo, seen, state}]; %#ok<AGROW>
+        end
+        if useEkf
+            lines = [lines(1:end-1), {sprintf('EKF sideways error  %.1f mm', ...
+                1000*abs(log.estimateY(i)-pose(2)))}, lines(end)];
         end
         if ~stills && n > numel(times)-3*frameRate || times(n) >= runTime
             lines{end} = sprintf('Finished in %.1f s',runTime);

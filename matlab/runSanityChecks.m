@@ -72,13 +72,31 @@ function checks = runSanityChecks()
     truePose = [1;p.rightLane+0.05;0];
     [offset,seen] = laneDetection(cameraSensor(truePose,p,2),p);
     correctionState = [];
+    fixedGains = p; fixedGains.poseEstimator = 'fixed';
     for frame = 1:200
         [~,~,correctionState,correctionInfo] = task2Controller([1;p.rightLane;0], ...
-            offset,seen,0,zeros(0,2),correctionState,p,true,true);
+            offset,seen,0,zeros(0,2),correctionState,fixedGains,true,true);
     end
     predicted = correctionInfo.pose(2)-p.rightLane+(p.cameraMountX+ ...
         (p.cameraFarDistance+p.cameraNearDistance)/2)*sin(correctionInfo.pose(3));
     assert(abs(predicted-0.05) < 0.01, 'Camera correction does not match the camera.');
+
+    % EKF: it must find the true offset and heading, and P must stay valid.
+    filter = p; filter.poseEstimator = 'ekf';
+    q = [1;p.rightLane;0];
+    ekf = struct('position',q(1:2),'previousEstimate',q,'headingCorrection',0,'laneCenter',p.rightLane);
+    odometry = q; target = [1;p.rightLane+0.02;deg2rad(1)];
+    for frame = 1:400
+        target = target+0.0075*[cos(target(3));sin(target(3));0];
+        target(3) = target(3)-0.01*(target(2)-p.rightLane)-0.02*target(3); % steers back to the lane
+        odometry(1) = target(1); odometry(3) = target(3)-deg2rad(1);       % IMU 1 degree off
+        odometry(2) = odometry(2)+0.0075*sin(odometry(3));
+        [offset,seen] = laneDetection(cameraSensor(target,p,2),p);
+        [q,ekf] = laneCorrection(odometry,offset,seen,ekf,filter);
+    end
+    assert(abs(q(2)-target(2)) < 0.01 && abs(q(3)-target(3)) < deg2rad(0.6), 'EKF did not converge.');
+    assert(isequal(size(ekf.P),[3 3]) && all(eig(ekf.P) > 0) && ...
+        norm(ekf.P-ekf.P') < 1e-12, 'EKF covariance is invalid.');
 
     % Encoder errors: a constant scale error plus random slip.
     moved = zeros(1,200);
@@ -98,7 +116,7 @@ function checks = runSanityChecks()
         'collisionSAT',true,'cameraTask1',true,'cameraTask2',true, ...
         'adjacentLanePairing',true,'lidarScanFlagPreserved',true, ...
         'sensorDropoutSafeStop',true, ...
-        'ultrasonic',true,'cameraCorrection',true,'encoderErrors',true, ...
+        'ultrasonic',true,'cameraCorrection',true,'encoderErrors',true,'ekf',true, ...
         'vehicleFootprint',true);
     fprintf('All MATLAB sanity and regression checks passed (%d checks).\n', numel(fieldnames(checks)));
 end

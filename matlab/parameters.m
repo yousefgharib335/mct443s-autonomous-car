@@ -46,6 +46,19 @@ p.cameraHeadingGain = 0.075;   % rad per m
 p.maxCameraError = 0.10;       % m
 p.finishMargin = 0.08;         % m, drive past the line to cover odometry error
 
+% Position estimate: 'ekf' (Extended Kalman Filter, ekfCorrection.m, the default
+% as in ROS) or 'fixed' (the camera gains above). In Task 1, 'fixed' steers straight
+% from the camera and IMU, and 'ekf' steers from the estimate.
+p.poseEstimator = 'ekf';
+% The EKF numbers are the ones in ROS (EkfEstimator in pose_estimators.py), not tuned here.
+p.ekfInitialStd = [0.01 0.02 0.03]; % m, m, rad, how well the start pose is known
+p.ekfDistanceStd = 0.004;      % m after 1 m of travel
+p.ekfSidewaysStd = 0.002;      % m after 1 m of travel
+p.ekfHeadingStd = 0.005;       % rad after 1 s
+p.ekfCameraStd = 0.003;        % m, camera offset
+p.ekfGate = 5;                 % ignore a camera reading this many standard deviations off
+p.ekfMaxRejected = 10;         % but accept it after this many in a row
+
 % Simplified closed-loop wheel-speed actuator model.
 % These are tunable MATLAB assumptions; motor electrical constants were not
 % present in the uploaded ROS files.
@@ -73,6 +86,8 @@ p.cameraNearDistance = 0.53;    % m, floor distance from the lens at the bottom 
 p.expectedLaneWidthFraction = 0.55; % image-pair preference, synthetic-camera assumption
 
 % IMU / encoder noise: configurable simulation assumptions
+p.randomSeed = 1;              % same seed, same noise
+p.cameraNoiseStd = 0;          % error of the detected lane centre, share of half the image width
 p.imuNoiseStd = deg2rad(0.2);
 p.imuBias = 0;
 % Encoder errors, the same sizes as encoder_sim.py in ROS (0.3 % and 2 mm per

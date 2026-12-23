@@ -6,7 +6,7 @@ function [logData, metrics, p] = runTask1(parameterOverrides)
     addpath(projectDir);
     parameters;
     p = applyParameterOverrides(p, parameterOverrides);
-rng(1);                                  % reproducible sensor noise
+rng(p.randomSeed);                                  % reproducible sensor noise
 if ~exist(p.resultsDir, 'dir'), mkdir(p.resultsDir); end
 
 pose = p.initialPoseTask1(:);             % [x; y; heading], configurable test condition
@@ -29,6 +29,8 @@ wLeftReference = 0; wRightReference = 0;
 wLeft = 0; wRight = 0;
 iLeft = 0; iRight = 0;
 boundaryWasViolated = false;
+useEkf = strcmp(p.poseEstimator,'ekf');    % then the pose estimate steers the car
+estimate = [pose(1:2); 0]; ekfState = []; distance = 0;
 
 for k = 1:N
     simulationTime = (k-1)*p.Ts;
@@ -42,7 +44,10 @@ for k = 1:N
     end
 
     if mod(k-1, p.controlPeriodSteps) == 0
-        if cameraFound
+        if cameraFound && useEkf
+            [vCommand, omegaCommand, ekfState] = task1EkfController( ...
+                estimate, cameraError, cameraFound, yawMeasured, ekfState, p);
+        elseif cameraFound
             [vCommand, omegaCommand] = task1Controller( ...
                 cameraError, yawMeasured, referenceYaw, p);
         else
@@ -58,6 +63,11 @@ for k = 1:N
     pose = vehicleModel(pose, wLeft, wRight, p);
     actualSpeed = p.r*(wRight+wLeft)/2;
     actualYawRate = p.r*(wRight-wLeft)/p.b;
+    distance = distance+actualSpeed*p.Ts;
+    if useEkf && mod(k, p.odomPeriodSteps) == 0
+        estimate = stateEstimation(estimate, distance, yawMeasured, p);
+        distance = 0;
+    end
 
     [boundaryNow, ~, boundaryClearance] = trackBoundaryCheck(pose, 1, p);
     if boundaryNow && ~boundaryWasViolated
@@ -79,6 +89,10 @@ for k = 1:N
     logData.obstacleCount(idx) = 0;
     logData.wLeft(idx) = wLeft; logData.wRight(idx) = wRight;
     logData.yReference(idx) = 0;
+    if ~isempty(ekfState)
+        logData.estimateX(idx) = ekfState.pose(1); logData.estimateY(idx) = ekfState.pose(2);
+        logData.estimateYaw(idx) = ekfState.pose(3);
+    end
     logData.boundaryClearance(idx) = boundaryClearance;
 
     if p.animate && mod(k, p.animationPeriodSteps) == 0
@@ -109,6 +123,8 @@ function logData = initialiseTask1Log(N, pose)
     logData.cameraFound = false(N+1,1); logData.obstacleCount = zeros(N+1,1);
     logData.wLeft = zeros(N+1,1); logData.wRight = zeros(N+1,1);
     logData.yReference = zeros(N+1,1);
+    logData.estimateX = nan(N+1,1); logData.estimateY = nan(N+1,1); % filled with the EKF only
+    logData.estimateYaw = nan(N+1,1);
     logData.boundaryClearance = zeros(N+1,1);
     logData.x(1) = pose(1); logData.y(1) = pose(2); logData.yaw(1) = pose(3);
     logData.collisionCount = 0;

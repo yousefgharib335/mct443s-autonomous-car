@@ -6,7 +6,7 @@ function [logData, metrics, p] = runTask2(parameterOverrides)
     addpath(projectDir);
     parameters;
     p = applyParameterOverrides(p, parameterOverrides);
-rng(1);                                  % reproducible sensor noise
+rng(p.randomSeed);                                  % reproducible sensor noise
 if ~exist(p.resultsDir, 'dir'), mkdir(p.resultsDir); end
 
 pose = p.initialPoseTask2(:);              % true pose; required right-lane start
@@ -176,6 +176,7 @@ for k = 1:N
     logData.cameraError(idx) = cameraError;
     logData.cameraFound(idx) = cameraFound;
     logData.estimateX(idx) = info.pose(1); logData.estimateY(idx) = info.pose(2);
+    logData.estimateYaw(idx) = info.pose(3);
     logData.obstacleCount(idx) = size(obstacleClusters,1);
     logData.wLeft(idx) = wLeft; logData.wRight(idx) = wRight;
     if state.changeActive
@@ -226,6 +227,7 @@ function logData = initialiseTask2Log(N, pose, p)
     logData.boundaryClearance = zeros(N+1,1);
     logData.minimumObstacleClearance = inf(N+1,1);
     logData.estimateX = pose(1)*ones(N+1,1); logData.estimateY = pose(2)*ones(N+1,1);
+    logData.estimateYaw = pose(3)*ones(N+1,1);
     logData.x(1) = pose(1); logData.y(1) = pose(2); logData.yaw(1) = pose(3);
     logData.collisionCount = 0; logData.collisionSamples = 0;
     logData.boundaryViolationCount = 0;

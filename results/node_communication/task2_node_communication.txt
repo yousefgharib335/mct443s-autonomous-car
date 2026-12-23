@@ -1,0 +1,90 @@
+Task 2: ROS 2 nodes and topics, recorded while the car was driving in the simulation
+
+Nodes: gazebo_bridge, imu_heading, lane_detector, obstacle_detector, robot_state_publisher, task2_controller, ultrasonic_sim
+
+Topic                 Type                              Messages/s  Published by -> received by
+/camera/camera_info   sensor_msgs/msg/CameraInfo              20.1  gazebo_bridge -> (nobody)
+/camera/image_raw     sensor_msgs/msg/Image                   20.1  gazebo_bridge -> lane_detector
+/clock                rosgraph_msgs/msg/Clock                499.8  gazebo_bridge -> robot_state_publisher
+/cmd_vel              geometry_msgs/msg/Twist                 20.1  task2_controller -> gazebo_bridge
+/imu/data             sensor_msgs/msg/Imu                     50.1  imu_heading -> task2_controller
+/imu/raw              sensor_msgs/msg/Imu                     50.1  gazebo_bridge -> imu_heading
+/joint_states         sensor_msgs/msg/JointState             499.7  gazebo_bridge -> robot_state_publisher
+/lane/center          geometry_msgs/msg/PointStamped          18.5  lane_detector -> task2_controller
+/obstacles/detected   geometry_msgs/msg/PoseArray             15.0  obstacle_detector -> task2_controller
+/odom                 nav_msgs/msg/Odometry                   29.4  gazebo_bridge -> task2_controller
+/robot_description    std_msgs/msg/String                        -  robot_state_publisher -> (nobody)
+/scan                 sensor_msgs/msg/LaserScan                  -  (nobody) -> obstacle_detector
+/sim/ground_truth     tf2_msgs/msg/TFMessage                  20.0  gazebo_bridge -> (nobody)
+/task2/pose           geometry_msgs/msg/PoseStamped           29.4  task2_controller -> (nobody)
+/task2/state          std_msgs/msg/String                     20.0  task2_controller -> (nobody)
+/tf                   tf2_msgs/msg/TFMessage                  49.4  gazebo_bridge, robot_state_publisher -> (nobody)
+/tf_static            tf2_msgs/msg/TFMessage                     -  robot_state_publisher -> (nobody)
+/ultrasonic/range     sensor_msgs/msg/Range                   15.0  ultrasonic_sim -> obstacle_detector
+/ultrasonic/rays      sensor_msgs/msg/LaserScan               15.0  gazebo_bridge -> ultrasonic_sim
+
+Messages/s is in real time. "-" means it is sent once, or not at all.
+
+One message from each driving topic
+
+/lane/center
+  header:
+    stamp:
+      sec: 22
+      nanosec: 650000000
+    frame_id: camera_optical_frame
+  point:
+    x: -0.19749216300940442
+    y: 0.2554993313519336
+    z: 0.0
+
+/ultrasonic/range
+  header:
+    stamp:
+      sec: 22
+      nanosec: 668000000
+    frame_id: ultrasonic_link
+  radiation_type: 0
+  field_of_view: 0.5235999822616577
+  min_range: 0.019999999552965164
+  max_range: 4.0
+  range: .inf
+  variance: 0.0
+
+/obstacles/detected
+  header:
+    stamp:
+      sec: 22
+      nanosec: 668000000
+    frame_id: ultrasonic_link
+  poses: []
+
+/task2/pose
+  header:
+    stamp:
+      sec: 22
+      nanosec: 644000000
+    frame_id: course
+  pose:
+    position:
+      x: 3.058220507522043
+      y: -0.15408918816409395
+      z: 0.0
+    orientation:
+      x: 0.0
+      y: 0.0
+      z: 0.13609250869808953
+      w: 0.9906961335728834
+
+/task2/state
+  data: switching_left
+
+/cmd_vel
+  linear:
+    x: 0.15
+    y: 0.0
+    z: 0.0
+  angular:
+    x: 0.0
+    y: 0.0
+    z: 0.14636709915784268

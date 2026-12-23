@@ -1,0 +1,26 @@
+{
+  "task1": {
+    "task": 1,
+    "finished": true,
+    "time_s": 66.9,
+    "final_x_m": 10.017,
+    "min_outer_tape_clearance_mm": 43.9,
+    "samples": 1360,
+    "max_lateral_error_mm": 20.0,
+    "rms_lateral_error_mm": 5.0,
+    "passed": true
+  },
+  "task2": {
+    "task": 2,
+    "finished": true,
+    "time_s": 67.85,
+    "final_x_m": 10.044,
+    "min_outer_tape_clearance_mm": 42.1,
+    "samples": 1383,
+    "min_obstacle_clearance_mm": 71.6,
+    "correct_lane_at_obstacles": true,
+    "passed": true,
+    "estimate_max_error_x_mm": 8.3,
+    "estimate_max_error_y_mm": 29.5
+  }
+}

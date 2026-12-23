@@ -1,0 +1,43 @@
+Task 1: ROS 2 nodes and topics, recorded while the car was driving in the simulation
+
+Nodes: gazebo_bridge, imu_heading, lane_controller, lane_detector, robot_state_publisher
+
+Topic                 Type                              Messages/s  Published by -> received by
+/camera/camera_info   sensor_msgs/msg/CameraInfo              20.1  gazebo_bridge -> (nobody)
+/camera/image_raw     sensor_msgs/msg/Image                   20.1  gazebo_bridge -> lane_detector
+/clock                rosgraph_msgs/msg/Clock                498.9  gazebo_bridge -> robot_state_publisher
+/cmd_vel              geometry_msgs/msg/Twist                 20.0  lane_controller -> gazebo_bridge
+/imu/data             sensor_msgs/msg/Imu                     50.0  imu_heading -> lane_controller
+/imu/raw              sensor_msgs/msg/Imu                     50.0  gazebo_bridge -> imu_heading
+/joint_states         sensor_msgs/msg/JointState             498.9  gazebo_bridge -> robot_state_publisher
+/lane/center          geometry_msgs/msg/PointStamped          20.0  lane_detector -> lane_controller
+/odom                 nav_msgs/msg/Odometry                   29.3  gazebo_bridge -> lane_controller
+/robot_description    std_msgs/msg/String                        -  robot_state_publisher -> (nobody)
+/sim/ground_truth     tf2_msgs/msg/TFMessage                  19.9  gazebo_bridge -> (nobody)
+/tf                   tf2_msgs/msg/TFMessage                  49.3  gazebo_bridge, robot_state_publisher -> (nobody)
+/tf_static            tf2_msgs/msg/TFMessage                     -  robot_state_publisher -> (nobody)
+
+Messages/s is in real time. "-" means it is sent once, or not at all.
+
+One message from each driving topic
+
+/lane/center
+  header:
+    stamp:
+      sec: 21
+      nanosec: 900000000
+    frame_id: camera_optical_frame
+  point:
+    x: -0.0015673981191222097
+    y: 0.2554993313519336
+    z: 0.0
+
+/cmd_vel
+  linear:
+    x: 0.15
+    y: 0.0
+    z: 0.0
+  angular:
+    x: 0.0
+    y: 0.0
+    z: -0.0004896573543806864

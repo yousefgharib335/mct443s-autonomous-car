@@ -1,43 +1,45 @@
 <?xml version='1.0' encoding='utf-8'?>
 <robot name="mct443s_car">
-  <!-- Source: Autodesk Inventor assembly "cad for ros.iam", saved 2026-12-23. CAD placements in meters. Positive X points forward. -->
-  <!-- The assembly links to an unrelated 500 mm Shaft2.ipt. The 35 mm Shaft2.ipt from the CAD workspace is used here. -->
+  <!-- Source: Autodesk Inventor assembly "caster cad for ros.iam", read 2026-12-23. CAD placements in meters. Positive X points forward. -->
+  <!-- Two driven rear wheels and one ball caster at the front. -->
   <!-- Collisions use simple envelopes. Masses and inertias are simulation estimates: the CAD parts have no real materials. -->
   <material name="panel">
-    <color rgba="0.32 0.37 0.42 1" />
+    <color rgba="0.05 0.05 0.05 1" />
   </material>
   <material name="metal">
     <color rgba="0.73 0.76 0.78 1" />
   </material>
   <material name="black">
-    <color rgba="0.12 0.13 0.14 1" />
+    <color rgba="0.09 0.09 0.10 1" />
   </material>
   <material name="pcb">
     <color rgba="0.18 0.43 0.33 1" />
   </material>
   <material name="blue">
-    <color rgba="0.10 0.30 0.65 1" />
+    <color rgba="0.05 0.22 0.75 1" />
+  </material>
+  <material name="brass">
+    <color rgba="0.72 0.58 0.30 1" />
+  </material>
+  <material name="white">
+    <color rgba="0.92 0.92 0.92 1" />
+  </material>
+  <material name="dark_metal">
+    <color rgba="0.45 0.46 0.48 1" />
   </material>
   <link name="base_footprint" />
   <link name="base_link">
     <inertial>
       <origin xyz="-0.02 0 0.025" rpy="0 0 0" />
-      <mass value="1.4" />
-      <inertia ixx="0.00589167" ixy="0" ixz="0" iyy="0.00897167" iyz="0" izz="0.0115033" />
+      <mass value="1.473" />
+      <inertia ixx="0.00619888" ixy="0" ixz="0" iyy="0.00943948" iyz="0" izz="0.0121031" />
     </inertial>
-    <visual name="chassis_1">
-      <origin xyz="0 0 0" rpy="1.5707963 0 -3.1415927" />
-      <geometry>
-        <mesh filename="package://mct443s_description/meshes/chassis.stl" />
-      </geometry>
-      <material name="panel" />
-    </visual>
     <visual name="motor_bracket_1">
       <origin xyz="-0.062 0.076 0" rpy="-1.5707963 0 -1.5707963" />
       <geometry>
         <mesh filename="package://mct443s_description/meshes/motor_bracket.stl" />
       </geometry>
-      <material name="metal" />
+      <material name="black" />
     </visual>
     <visual name="encoder_motor_1">
       <origin xyz="-0.062 0.0369 -0.01975" rpy="1.5707963 -0.083145844 -3.1415927" />
@@ -72,7 +74,7 @@
       <geometry>
         <mesh filename="package://mct443s_description/meshes/motor_bracket.stl" />
       </geometry>
-      <material name="metal" />
+      <material name="black" />
     </visual>
     <visual name="encoder_motor_2">
       <origin xyz="-0.062 -0.0369 -0.01975" rpy="-1.5707963 -0.43328704 -3.1415927" />
@@ -109,33 +111,12 @@
       </geometry>
       <material name="panel" />
     </visual>
-    <visual name="kp08_bearing_1">
-      <origin xyz="0.064289881 -0.077 -0.00375" rpy="-1.5707963 0 -3.1415927" />
-      <geometry>
-        <mesh filename="package://mct443s_description/meshes/kp08_bearing.stl" />
-      </geometry>
-      <material name="metal" />
-    </visual>
-    <visual name="kp08_bearing_2">
-      <origin xyz="0.064289881 0.077 -0.00375" rpy="-1.5707963 0 -3.1415927" />
-      <geometry>
-        <mesh filename="package://mct443s_description/meshes/kp08_bearing.stl" />
-      </geometry>
-      <material name="metal" />
-    </visual>
     <visual name="side_panel_rear_1">
       <origin xyz="-0.12 0 0.051" rpy="1.5707963 0 -3.1415927" />
       <geometry>
         <mesh filename="package://mct443s_description/meshes/side_panel_rear.stl" />
       </geometry>
       <material name="panel" />
-    </visual>
-    <visual name="standoff_m3_1">
-      <origin xyz="0.062 -0.065 0.007" rpy="-1.5707963 0 -3.1415927" />
-      <geometry>
-        <mesh filename="package://mct443s_description/meshes/standoff_m3.stl" />
-      </geometry>
-      <material name="metal" />
     </visual>
     <visual name="hc_sr04_1">
       <origin xyz="0.1275 -0.050199582 0.056408109" rpy="0 0.002934935 1.5707963" />
@@ -149,7 +130,7 @@
       <geometry>
         <mesh filename="package://mct443s_description/meshes/hc_sr04_holder.stl" />
       </geometry>
-      <material name="panel" />
+      <material name="white" />
     </visual>
     <visual name="camera_mount_bolt_1">
       <origin xyz="0.115 0 0.09" rpy="-3.1415927 0 0.031293112" />
@@ -193,31 +174,45 @@
       </geometry>
       <material name="metal" />
     </visual>
-    <visual name="bearing_spacer_1">
-      <origin xyz="0.041 -0.077 -0.00375" rpy="1.5707963 0 0.2629719" />
+    <visual name="chassis_1">
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
-        <mesh filename="package://mct443s_description/meshes/bearing_spacer.stl" />
+        <mesh filename="package://mct443s_description/meshes/chassis.stl" />
+      </geometry>
+      <material name="panel" />
+    </visual>
+    <visual name="standoff_m3_1">
+      <origin xyz="-0.088 -0.065 0.007" rpy="-1.5707963 0 -3.1415927" />
+      <geometry>
+        <mesh filename="package://mct443s_description/meshes/standoff_m3.stl" />
       </geometry>
       <material name="metal" />
     </visual>
-    <visual name="bearing_spacer_2">
-      <origin xyz="0.041 0.077 -0.00375" rpy="1.5707963 0 1.5153641" />
+    <visual name="standoff_m3_2">
+      <origin xyz="0.062 0.04 0.007" rpy="-1.5707963 0 -3.1415927" />
       <geometry>
-        <mesh filename="package://mct443s_description/meshes/bearing_spacer.stl" />
+        <mesh filename="package://mct443s_description/meshes/standoff_m3.stl" />
       </geometry>
       <material name="metal" />
     </visual>
-    <visual name="bearing_spacer_3">
-      <origin xyz="0.083 -0.077 -0.00375" rpy="1.5707963 0 -1.9836329" />
+    <visual name="standoff_m3_3">
+      <origin xyz="-0.088 0.04 0.007" rpy="-1.5707963 0 -3.1415927" />
       <geometry>
-        <mesh filename="package://mct443s_description/meshes/bearing_spacer.stl" />
+        <mesh filename="package://mct443s_description/meshes/standoff_m3.stl" />
       </geometry>
       <material name="metal" />
     </visual>
-    <visual name="bearing_spacer_4">
-      <origin xyz="0.083 0.077 -0.00375" rpy="1.5707963 0 3.1415927" />
+    <visual name="caster_housing">
+      <origin xyz="0.087 0 -0.03813" rpy="0 0 0" />
       <geometry>
-        <mesh filename="package://mct443s_description/meshes/bearing_spacer.stl" />
+        <mesh filename="package://mct443s_description/meshes/caster_housing.stl" />
+      </geometry>
+      <material name="dark_metal" />
+    </visual>
+    <visual name="caster_bolts">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://mct443s_description/meshes/caster_bolts.stl" />
       </geometry>
       <material name="metal" />
     </visual>
@@ -269,18 +264,6 @@
         <box size="0.198 0.19 0.0049999999" />
       </geometry>
     </collision>
-    <collision name="kp08_bearing_1">
-      <origin xyz="0.062000001 -0.077425 -0.018694763" rpy="0 0 0" />
-      <geometry>
-        <box size="0.055 0.01385 0.029889526" />
-      </geometry>
-    </collision>
-    <collision name="kp08_bearing_2">
-      <origin xyz="0.062000001 0.076575 -0.018694763" rpy="0 0 0" />
-      <geometry>
-        <box size="0.055 0.01385 0.029889526" />
-      </geometry>
-    </collision>
     <collision name="side_panel_rear_1">
       <origin xyz="-0.1225 0 0.0475" rpy="0 0 0" />
       <geometry>
@@ -329,44 +312,18 @@
         <box size="0.057913533 0.041000001 0.017999999" />
       </geometry>
     </collision>
-  </link>
-  <joint name="base_footprint_joint" type="fixed">
-    <origin xyz="0 0 0.05225" rpy="0 0 0" />
-    <parent link="base_footprint" />
-    <child link="base_link" />
-  </joint>
-  <link name="front_left_wheel">
-    <inertial>
-      <origin xyz="0 0 0" rpy="0 0 0" />
-      <mass value="0.055" />
-      <inertia ixx="1.8378e-05" ixy="0" ixz="0" iyy="2.9047e-05" iyz="0" izz="1.8378e-05" />
-    </inertial>
-    <visual name="axle_shaft_1">
-      <origin xyz="0 -0.04105 0" rpy="2.3932587 0 1.5707963" />
+    <collision name="caster_housing">
+      <origin xyz="0.087 0 -0.0331" rpy="0 0 0" />
       <geometry>
-        <mesh filename="package://mct443s_description/meshes/axle_shaft.stl" />
-      </geometry>
-      <material name="metal" />
-    </visual>
-    <visual name="wheel_65mm_1">
-      <origin xyz="0.043220956 -0.0385613 -0.034535685" rpy="1.5707963 0.56326509 -3.1415927" />
-      <geometry>
-        <mesh filename="package://mct443s_description/meshes/wheel_65mm.stl" />
-      </geometry>
-      <material name="blue" />
-    </visual>
-    <collision name="tire">
-      <origin xyz="0 0 0" rpy="1.57079633 0 0" />
-      <geometry>
-        <cylinder radius="0.0325" length="0.029" />
+        <cylinder radius="0.014" length="0.016" />
       </geometry>
     </collision>
   </link>
-  <joint name="front_left_wheel_joint" type="continuous">
-    <origin xyz="0.062 0.1107 -0.01975" rpy="0 0 0" />
-    <parent link="base_link" />
-    <child link="front_left_wheel" />
-    <axis xyz="0 1 0" />
+  <!-- The CAD draws the ball 6.1 mm above the wheel bottoms, so the car rests 2.4 degrees nose down. -->
+  <joint name="base_footprint_joint" type="fixed">
+    <origin xyz="0 0 0.049680" rpy="0 0.041190 0" />
+    <parent link="base_footprint" />
+    <child link="base_link" />
   </joint>
   <link name="rear_left_wheel">
     <inertial>
@@ -374,12 +331,26 @@
       <mass value="0.055" />
       <inertia ixx="1.8378e-05" ixy="0" ixz="0" iyy="2.9047e-05" iyz="0" izz="1.8378e-05" />
     </inertial>
-    <visual name="wheel_65mm_2">
-      <origin xyz="-0.0024692604 -0.0385613 -0.055269045" rpy="1.5707963 -0.37801751 -3.1415927" />
+    <visual name="tire">
+      <origin xyz="0 0 0" rpy="0 0 0.0000000" />
       <geometry>
-        <mesh filename="package://mct443s_description/meshes/wheel_65mm.stl" />
+        <mesh filename="package://mct443s_description/meshes/wheel_tire.stl" />
+      </geometry>
+      <material name="black" />
+    </visual>
+    <visual name="rim">
+      <origin xyz="0 0 0" rpy="0 0 0.0000000" />
+      <geometry>
+        <mesh filename="package://mct443s_description/meshes/wheel_rim.stl" />
       </geometry>
       <material name="blue" />
+    </visual>
+    <visual name="hub">
+      <origin xyz="0 0 0" rpy="0 0 0.0000000" />
+      <geometry>
+        <mesh filename="package://mct443s_description/meshes/wheel_hub.stl" />
+      </geometry>
+      <material name="brass" />
     </visual>
     <collision name="tire">
       <origin xyz="0 0 0" rpy="1.57079633 0 0" />
@@ -394,51 +365,32 @@
     <child link="rear_left_wheel" />
     <axis xyz="0 1 0" />
   </joint>
-  <link name="front_right_wheel">
-    <inertial>
-      <origin xyz="0 0 0" rpy="0 0 0" />
-      <mass value="0.055" />
-      <inertia ixx="1.8378e-05" ixy="0" ixz="0" iyy="2.9047e-05" iyz="0" izz="1.8378e-05" />
-    </inertial>
-    <visual name="axle_shaft_2">
-      <origin xyz="0 0.0412 0" rpy="-0.72550465 0 -1.5707963" />
-      <geometry>
-        <mesh filename="package://mct443s_description/meshes/axle_shaft.stl" />
-      </geometry>
-      <material name="metal" />
-    </visual>
-    <visual name="wheel_65mm_3">
-      <origin xyz="-0.050134102 0.0385613 0.023395223" rpy="-1.5707963 1.4675506 -3.1415927" />
-      <geometry>
-        <mesh filename="package://mct443s_description/meshes/wheel_65mm.stl" />
-      </geometry>
-      <material name="blue" />
-    </visual>
-    <collision name="tire">
-      <origin xyz="0 0 0" rpy="1.57079633 0 0" />
-      <geometry>
-        <cylinder radius="0.0325" length="0.029" />
-      </geometry>
-    </collision>
-  </link>
-  <joint name="front_right_wheel_joint" type="continuous">
-    <origin xyz="0.062 -0.1107 -0.01975" rpy="0 0 0" />
-    <parent link="base_link" />
-    <child link="front_right_wheel" />
-    <axis xyz="0 1 0" />
-  </joint>
   <link name="rear_right_wheel">
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <mass value="0.055" />
       <inertia ixx="1.8378e-05" ixy="0" ixz="0" iyy="2.9047e-05" iyz="0" izz="1.8378e-05" />
     </inertial>
-    <visual name="wheel_65mm_4">
-      <origin xyz="0.0181037 0.0385613 0.0522783" rpy="-1.5707963 0 -3.1415927" />
+    <visual name="tire">
+      <origin xyz="0 0 0" rpy="0 0 3.1415927" />
       <geometry>
-        <mesh filename="package://mct443s_description/meshes/wheel_65mm.stl" />
+        <mesh filename="package://mct443s_description/meshes/wheel_tire.stl" />
+      </geometry>
+      <material name="black" />
+    </visual>
+    <visual name="rim">
+      <origin xyz="0 0 0" rpy="0 0 3.1415927" />
+      <geometry>
+        <mesh filename="package://mct443s_description/meshes/wheel_rim.stl" />
       </geometry>
       <material name="blue" />
+    </visual>
+    <visual name="hub">
+      <origin xyz="0 0 0" rpy="0 0 3.1415927" />
+      <geometry>
+        <mesh filename="package://mct443s_description/meshes/wheel_hub.stl" />
+      </geometry>
+      <material name="brass" />
     </visual>
     <collision name="tire">
       <origin xyz="0 0 0" rpy="1.57079633 0 0" />
@@ -453,6 +405,39 @@
     <child link="rear_right_wheel" />
     <axis xyz="0 1 0" />
   </joint>
+  <!-- URDF has no ball joint, so it is written as fixed here. track.launch.py turns it into a free ball joint for Gazebo. -->
+  <link name="caster_ball">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.0168" />
+      <inertia ixx="4.3e-07" ixy="0" ixz="0" iyy="4.3e-07" iyz="0" izz="4.3e-07" />
+    </inertial>
+    <visual name="ball">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://mct443s_description/meshes/caster_ball.stl" />
+      </geometry>
+      <material name="metal" />
+    </visual>
+    <collision name="ball">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <sphere radius="0.008" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="caster_ball_joint" type="fixed">
+    <origin xyz="0.087 0 -0.03813" rpy="0 0 0" />
+    <parent link="base_link" />
+    <child link="caster_ball" />
+  </joint>
+  <gazebo reference="caster_ball_joint">
+    <preserveFixedJoint>true</preserveFixedJoint>
+  </gazebo>
+  <gazebo reference="caster_ball">
+    <mu1>0.4</mu1>
+    <mu2>0.4</mu2>
+  </gazebo>
   <link name="imu_link">
     <visual name="mpu_1">
       <origin xyz="0 0 0.0035250002" rpy="0 0 0" />

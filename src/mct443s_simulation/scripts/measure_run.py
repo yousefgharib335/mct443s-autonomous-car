@@ -14,8 +14,9 @@ from tf2_msgs.msg import TFMessage
 COURSE_LENGTH = 10.0
 TAPE_HALF_WIDTH = 0.009
 # Bounds in the car frame (x_min, x_max, y_min, y_max), from car.urdf.
-TIRES = [(x - 0.0325, x + 0.0325, y - 0.0145, y + 0.0145)
-         for x in (-0.062, 0.062) for y in (-0.1107, 0.1107)]
+# Both tires, and the caster ball.
+TIRES = [(-0.0945, -0.0295, y - 0.0145, y + 0.0145) for y in (-0.1107, 0.1107)]
+TIRES.append((0.079, 0.095, -0.008, 0.008))
 CAR = (-0.126, 0.190, -0.1256, 0.1256)
 # Tape y positions that must not be touched, and obstacle (x, y) centers.
 OUTER_TAPE = {1: (-0.2, 0.2), 2: (-0.4, 0.4)}

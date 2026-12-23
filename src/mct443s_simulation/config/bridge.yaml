@@ -11,7 +11,8 @@
   gz_type_name: gz.msgs.Twist
   direction: ROS_TO_GZ
 
-- ros_topic_name: /odom
+# Exact odometry. encoder_sim turns it into /odom, with encoder errors.
+- ros_topic_name: /odom/exact
   gz_topic_name: /model/mct443s_car/odom
   ros_type_name: nav_msgs/msg/Odometry
   gz_type_name: gz.msgs.Odometry

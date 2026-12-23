@@ -24,7 +24,6 @@ from launch_ros.parameter_descriptions import ParameterValue
 # by choice and differs from the CAD, which draws the lens at 0.113 m.
 CAMERA_X = 0.190
 CAMERA_HEIGHT = 0.079
-BASE_LINK_HEIGHT = 0.05225
 # Match horizontal_fov, width and height of front_camera in config/gazebo.xml.
 CAMERA_FOV = 0.9791
 CAMERA_ASPECT = 180 / 320
@@ -32,18 +31,21 @@ CAMERA_ASPECT = 180 / 320
 # the camera: enough to hold both tapes, too little to reach the next lane.
 VISIBLE_HALF_WIDTH = (0.50, 0.28)
 
+# Drive this far past the finish line, to cover wheel odometry error.
+FINISH_MARGIN = 0.08
 
 # Files and Task 2 settings for each obstacle sensor. The ultrasonic switches
 # later: beyond 1.2 m its beam is wide enough to reach the next lane's obstacle.
+# Position is x and z in base_link, as in the model file.
 OBSTACLE_SENSORS = {
     'ultrasonic': {
         'model': 'task2_ultrasonic.xml', 'bridge': 'task2_ultrasonic_bridge.yaml',
         'gazebo_name': 'ultrasonic',
-        'controller': {'sensor_mount_x': 0.1398, 'switch_range': 1.10},
+        'position': (0.1398, 0.0533), 'switch_range': 1.10,
     },
     'lidar': {
         'model': 'task2_lidar.xml', 'bridge': 'task2_bridge.yaml', 'gazebo_name': 'lane_lidar',
-        'controller': {'sensor_mount_x': 0.185, 'switch_range': 1.83},
+        'position': (0.185, 0.055), 'switch_range': 1.83,
     },
 }
 
@@ -82,17 +84,38 @@ def finish_view_distance(pitch):
     return camera_view(pitch)['view_distance'] + 0.25
 
 
+def base_link_pose(robot):
+    """Height of base_link above the floor and its nose-down pitch."""
+    origin = robot.find("joint[@name='base_footprint_joint']/origin")
+    return float(origin.get('xyz').split()[2]), float(origin.get('rpy').split()[1])
+
+
+def sensor_mount_x(robot, x, z):
+    """Distance ahead of the car's floor origin of a point given in base_link."""
+    _, tilt = base_link_pose(robot)
+    return x * math.cos(tilt) + z * math.sin(tilt)
+
+
 def make_world(sim_share, description_share, output, start_y, start_yaw, pitch, noise, task=1,
                obstacle_sensor='ultrasonic'):
     urdf = ET.parse(description_share / 'urdf/car.urdf')
     robot = urdf.getroot()
     robot.extend(ET.parse(sim_share / 'config/task1_camera.xml').getroot())
     robot.find("joint[@name='camera_optical_joint']/parent").set('link', 'lane_camera_link')
-    lens_z = CAMERA_HEIGHT - BASE_LINK_HEIGHT
+    # Camera height and pitch are relative to the floor, so take out the car's own tilt.
+    base_height, tilt = base_link_pose(robot)
+    drop = CAMERA_HEIGHT - base_height
+    lens_x = CAMERA_X * math.cos(tilt) - drop * math.sin(tilt)
+    lens_z = CAMERA_X * math.sin(tilt) + drop * math.cos(tilt)
     robot.find("joint[@name='lane_camera_mount']/origin").attrib.update(
-        xyz=f'{CAMERA_X} 0 {lens_z}', rpy=f'0 {pitch} 0')
+        xyz=f'{lens_x} 0 {lens_z}', rpy=f'0 {pitch - tilt} 0')
     if task == 2:
         robot.extend(ET.parse(sim_share / 'config' / OBSTACLE_SENSORS[obstacle_sensor]['model']).getroot())
+        # The rays stand in for a beam that a smooth floor does not echo, so keep them level.
+        for name in ('ultrasonic_mount', 'lidar_mount'):
+            mount = robot.find(f"joint[@name='{name}']/origin")
+            if mount is not None:
+                mount.set('rpy', f'0 {-tilt} 0')
     description = ET.tostring(robot, encoding='unicode')
     prefix = 'package://mct443s_description/'
     for mesh in urdf.getroot().iter('mesh'):
@@ -125,6 +148,11 @@ def make_world(sim_share, description_share, output, start_y, start_yaw, pitch, 
         raise ValueError(f'SDFormat dropped car sensors: {sorted(missing)}')
     if model.find('link[@name="base_footprint"]') is None:
         raise ValueError('SDFormat did not preserve base_footprint as a physical link')
+    # URDF has no ball joint, so the model file has a fixed one in its place.
+    ball = model.find("joint[@name='caster_ball_joint']")
+    if ball is None or ball.get('type') != 'fixed':
+        raise ValueError('SDFormat did not preserve the caster ball joint')
+    ball.set('type', 'ball')
     ET.SubElement(model, 'pose').text = f'0 {start_y} 0.006 0 0 {start_yaw}'
     world_file = 'two_lane.sdf' if task == 2 else 'black_tape.sdf'
     world = ET.parse(sim_share / 'worlds' / world_file)
@@ -142,7 +170,7 @@ def wsl_gui_environment():
 
 
 def navigation_nodes(task, lane_share, start_y, start_yaw, rows, view, finish_distance,
-                     obstacle_sensor, noise):
+                     obstacle_sensor, noise, mount_x):
     enabled = IfCondition(LaunchConfiguration('lane_following'))
     speed = LaunchConfiguration('forward_speed')
     # The gyro has no absolute heading, as on the real MPU6050.
@@ -156,8 +184,8 @@ def navigation_nodes(task, lane_share, start_y, start_yaw, rows, view, finish_di
             launch_arguments={
                 'forward_speed': speed,
                 **{key: str(value) for key, value in rows.items()},
-                'course_length': '10.0',
-                'finish_heading_distance': str(finish_distance),
+                'course_length': str(10.0 + FINISH_MARGIN),
+                'finish_heading_distance': str(finish_distance + FINISH_MARGIN),
             }.items(),
             condition=enabled,
         )]
@@ -186,7 +214,9 @@ def navigation_nodes(task, lane_share, start_y, start_yaw, rows, view, finish_di
                 'start_yaw': start_yaw,
                 **view,
                 'finish_view_distance': finish_distance,
-                **OBSTACLE_SENSORS[obstacle_sensor]['controller'],
+                'finish_margin': FINISH_MARGIN,
+                'sensor_mount_x': mount_x,
+                'switch_range': OBSTACLE_SENSORS[obstacle_sensor]['switch_range'],
             }],
             condition=enabled,
         ),
@@ -216,6 +246,8 @@ def start_simulation(context):
     path, description = make_world(
         sim_share, description_share, Path(work.name), start_y, start_yaw, pitch, noise, task,
         obstacle_sensor)
+    mount_x = sensor_mount_x(ET.parse(description_share / 'urdf/car.urdf').getroot(),
+                             *OBSTACLE_SENSORS[obstacle_sensor]['position'])
     bridge_config = sim_share / 'config/bridge.yaml'
     if task == 2:
         task2_config = Path(work.name) / 'bridge.yaml'
@@ -246,6 +278,12 @@ def start_simulation(context):
             name='gazebo_bridge', output='screen',
             parameters=[{'config_file': str(bridge_config)}],
         ),
+        # Runs without lane_following too, because it is the source of /odom.
+        Node(
+            package='mct443s_navigation', executable='encoder_sim', output='screen',
+            parameters=[{} if noise else {
+                'ticks_per_revolution': 0, 'scale_error_stddev': 0.0, 'slip_stddev': 0.0}],
+        ),
         Node(
             package='robot_state_publisher', executable='robot_state_publisher', output='screen',
             parameters=[{
@@ -263,7 +301,7 @@ def start_simulation(context):
             condition=IfCondition(LaunchConfiguration('rviz')),
         ),
         *navigation_nodes(task, lane_share, start_y, start_yaw, rows, camera_view(pitch),
-                          finish_view_distance(pitch), obstacle_sensor, noise),
+                          finish_view_distance(pitch), obstacle_sensor, noise, mount_x),
     ]
 
 

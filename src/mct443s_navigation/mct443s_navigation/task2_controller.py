@@ -37,7 +37,6 @@ class Task2Controller(Node):
     lane_centers = {'right': -0.2, 'left': 0.2}
     sensor_timeout = 0.45
     course_length = 10.0
-    finish_margin = 0.03  # Drive this far past the line, to cover odometry error.
     lookahead = 0.22
     # Corrections per camera frame. They cancel gyro drift over several seconds.
     camera_position_gain = 0.025
@@ -57,6 +56,8 @@ class Task2Controller(Node):
         self.view_distance = self.declare_parameter('view_distance', 0.55).value
         # The tape ends at the finish, so the camera loses it this far before the line.
         self.finish_view = self.declare_parameter('finish_view_distance', 0.85).value
+        # Drive this far past the line, to cover odometry error.
+        self.finish_margin = self.declare_parameter('finish_margin', 0.08).value
         self.heading_correction = 0.0
         if not 0.0 < self.speed <= 0.25:
             raise ValueError('Task 2 forward_speed must be greater than 0 and at most 0.25 m/s.')

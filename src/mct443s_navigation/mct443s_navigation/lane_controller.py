@@ -39,7 +39,8 @@ class LaneController(Node):
         if self.finish_distance > self.course_length:
             raise ValueError('finish_heading_distance must not exceed course_length')
 
-        self.odom_origin = None
+        self.previous_odom = None
+        self.travelled = 0.0
         self.progress = None
         self.finish_yaw = None
         self.finished = False
@@ -68,12 +69,12 @@ class LaneController(Node):
         if yaw is None or not all(math.isfinite(v) for v in (position.x, position.y)):
             self.progress = None
             return
-        if self.odom_origin is None:
-            self.odom_origin = (position.x, position.y, yaw)
-        x, y, initial_yaw = self.odom_origin
-        distance = ((position.x - x) * math.cos(initial_yaw)
-                    + (position.y - y) * math.sin(initial_yaw))
-        self.progress = (distance, time.monotonic())
+        # Add up forward travel. The heading from the wheels drifts, so it is only used
+        # over one step. The lane is straight, so travel equals progress along it.
+        x, y, old_yaw = self.previous_odom or (position.x, position.y, yaw)
+        self.previous_odom = (position.x, position.y, yaw)
+        self.travelled += (position.x - x) * math.cos(old_yaw) + (position.y - y) * math.sin(old_yaw)
+        self.progress = (self.travelled, time.monotonic())
 
     def course_remaining(self, now):
         if self.course_length == 0.0:

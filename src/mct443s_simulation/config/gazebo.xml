@@ -18,8 +18,6 @@
       <topic>/model/mct443s_car/joint_states</topic>
       <joint_name>rear_left_wheel_joint</joint_name>
       <joint_name>rear_right_wheel_joint</joint_name>
-      <joint_name>front_left_wheel_joint</joint_name>
-      <joint_name>front_right_wheel_joint</joint_name>
     </plugin>
     <plugin filename="gz-sim-pose-publisher-system" name="gz::sim::systems::PosePublisher">
       <publish_link_pose>false</publish_link_pose>
@@ -66,6 +64,4 @@
   </gazebo>
   <gazebo reference="rear_left_wheel"><mu1>0.85</mu1><mu2>0.65</mu2></gazebo>
   <gazebo reference="rear_right_wheel"><mu1>0.85</mu1><mu2>0.65</mu2></gazebo>
-  <gazebo reference="front_left_wheel"><mu1>0.4</mu1><mu2>0.3</mu2></gazebo>
-  <gazebo reference="front_right_wheel"><mu1>0.4</mu1><mu2>0.3</mu2></gazebo>
 </gazebo_extensions>

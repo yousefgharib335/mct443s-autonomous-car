@@ -7,7 +7,7 @@
 | `car/esp32/` | Arduino sketches for the real car's ESP32: motors, encoders and gyro. |
 | `car/ros_link/` | ROS 2 nodes and sketch for linking the real car to ROS 2. The car does not use them yet. |
 | `matlab/` | MATLAB and Simulink simulation of both tasks for the caster car, with videos, the optional part of the project. Start with [matlab/README.md](matlab/README.md). |
-| `results/` | Videos, plots, data and ROS node graphs of one recorded simulation run per task. |
+| `results/` | Videos, plots, data and ROS node graphs of one recorded simulation run per task, with the caster car. |
 | `cad/` | Autodesk Inventor model of the car. |
 | `hardware/` | Fritzing wiring diagram that matches the ESP32 sketches, and a picture of it. |
 
@@ -49,8 +49,8 @@ The Gazebo car and track use simulated wheel odometry, camera and IMU data. The 
 
 ## Differential-drive motion equations
 
-The two rear wheels are driven independently and the front wheels roll
-freely. The [Gazebo drive configuration](src/mct443s_simulation/config/gazebo.xml)
+The two rear wheels are driven independently. A ball caster at the front rolls
+freely in every direction. The [Gazebo drive configuration](src/mct443s_simulation/config/gazebo.xml)
 uses a wheel radius of $r = 0.0325\,\mathrm{m}$ and a center-to-center rear
 track width of $b = 0.2214\,\mathrm{m}$. Let $\omega_L$ and $\omega_R$ be
 the left and right rear wheel speeds in rad/s, positive for forward rolling.
@@ -73,7 +73,7 @@ $$
 
 Here $\theta$ is measured counterclockwise from world $+x$. A positive
 $\Omega$ turns the car left. The equations assume no wheel slip. The URDF
-base frame is 0.062 m ahead of this midpoint along the vehicle's forward axis.
+base frame is 0.063 m ahead of this midpoint along the vehicle's forward axis.
 
 **Velocity commands to wheels.** The `/cmd_vel` message carries $v$ in
 `linear.x` and $\Omega$ in `angular.z`. The corresponding rear-wheel targets are
@@ -118,7 +118,8 @@ flowchart LR
     Sonar -->|"/ultrasonic/range"| Obstacle
     Bridge -->|"/imu/raw"| Heading["imu_heading"]
     Heading -->|"/imu/data"| Control
-    Bridge -->|"/odom"| Control
+    Bridge -->|"/odom/exact"| Encoder["encoder_sim"]
+    Encoder -->|"/odom"| Control
     Lane -->|"/lane/center"| Control
     Obstacle -->|"/obstacles/detected"| Control
     Control -->|"/cmd_vel"| Bridge
@@ -168,7 +169,7 @@ was chosen for the simulation and is not where the CAD or the real car has it:
 | | Height | Angle below horizontal |
 | --- | ---: | ---: |
 | Simulation | 7.9 cm | 15 degrees |
-| CAD (`cad for ros.iam`) | 11.3 cm | 53 degrees |
+| CAD (`caster cad for ros.iam`) | 10.3 cm | 55 degrees |
 
 `camera_pitch_deg` changes the angle, and `CAMERA_HEIGHT` in
 `track.launch.py` changes the height. The launch file works out which image
@@ -180,7 +181,7 @@ where the CAD has it, so the picture shows it at the CAD height and angle.
 
 From 7.9 cm and 15 degrees, this view shows both tapes from about 0.53 m ahead
 of the lens. In the last 0.9 m the tape has already left the view, so the car
-holds its lane with the gyro and wheel odometry. In a Task 2 run, both tapes were in
+holds its lane with the gyro and wheel odometry. In a Task 2 run of the earlier 4 wheel car, both tapes were in
 view whenever the car followed a lane. They were not both in view for parts of
 each lane change, which the car drives on gyro and wheel odometry:
 
@@ -192,18 +193,44 @@ each lane change, which the car drives on gyro and wheel odometry:
 
 ### Car model
 
-The model in `mct443s_description` was exported from the Autodesk Inventor
-assembly `cad for ros.iam` on 2026-12-23. It is 30.6 cm long, 25.1 cm wide and
-15.9 cm high, with 65 mm wheels. The masses are estimates, because the CAD
-parts had no materials when it was exported. The simulated ultrasonic
-measures from the HC-SR04's place in the CAD.
+The model in `mct443s_description` was made from the Autodesk Inventor
+assembly `caster cad for ros.iam` on 2026-12-23. It is about 31 cm long and
+25 cm wide, with two driven 65 mm wheels at the back and one ball caster at the
+front, 149 mm ahead of the wheels. The total mass of 1.6 kg is a guess. The
+simulated ultrasonic is at the HC-SR04's place in the CAD, and its rays are level.
+
+The caster has no swivel: its 8 mm radius ball rolls in every direction. In Gazebo it is
+a real ball on a free ball joint. Friction inside the caster's cup is not
+modeled. RViz shows the ball as fixed, because URDF has no ball joint.
+
+The CAD draws the ball 6.1 mm above the bottom of the wheels, so the car rests
+2.4 degrees nose down. Lowering the caster 6.1 mm on its bolts would make it
+level. The simulated camera keeps its 7.9 cm and 15 degrees relative to the floor.
+
+### Encoder noise
+
+Gazebo's wheel odometry is exact, so the `encoder_sim` node turns it into what two
+encoders would count and publishes that as `/odom`. The controllers use `/odom`.
+The exact version is `/odom/exact`, and scoring uses Gazebo's true position.
+
+| Error | Value |
+| --- | --- |
+| Counting in whole ticks | 374 ticks per wheel turn, 0.55 mm each |
+| Constant error of each wheel, new on each run | 0.3% standard deviation |
+| Random slip | 2 mm standard deviation over 1 m |
+
+These are estimates, not measurements of the real car. The 0.3% assumes a
+calibrated wheel size. A wheel size that is 1 mm wrong already gives 1.5%.
+The launch prints the error it drew. Over 10 m the distance error is about
+24 mm (one standard deviation), so both controllers aim 8 cm past the finish line.
+`sensor_noise:=false` turns the encoder errors off too. The `/tf` pose shown in RViz is still exact.
 
 ### Sensor noise
 
 The camera, gyro and obstacle sensors have Gaussian noise, and the gyro also has a bias
 that changes on each run and drifts. The levels are estimates for this class
 of sensor, not measurements of yours. They are in `config/gazebo.xml` and
-`config/task2_lidar.xml`, and in `ultrasonic_sim.py` for the ultrasonic. Wheel odometry has no added error.
+`config/task2_lidar.xml`, and in `ultrasonic_sim.py` for the ultrasonic.
 
 The MPU6050 has no compass, so its heading must be integrated from the gyro.
 The `imu_heading` node does this. It measures the gyro bias for two seconds
@@ -222,16 +249,16 @@ Gazebo ground truth, and `"passed": true` when the run meets the task.
 
 ### Task 1 validation
 
-Two headless runs on Jazzy at 0.15 m/s with sensor noise. They started 2 cm
+Two headless runs on Jazzy at 0.15 m/s with sensor and encoder noise. They started 2 cm
 off center and 0.02 rad off heading, one to each side.
 
 | Metric | Run 1 | Run 2 |
 | --- | ---: | ---: |
-| Completion time (simulation) | 66.85 s | 66.9 s |
+| Completion time (simulation) | 66.85 s | 66.85 s |
 | Maximum lateral error, including the start offset | 20.0 mm | 20.0 mm |
-| RMS lateral error | 5.6 mm | 5.5 mm |
-| Minimum wheel clearance from the tape | 43.9 mm | 43.9 mm |
-| Final stop position from the start | 10.014 m | 10.020 m |
+| RMS lateral error | 6.8 mm | 6.6 mm |
+| Minimum clearance from the tape | 46.8 mm | 46.8 mm |
+| Final stop position from the start | 10.065 m | 10.092 m |
 
 ## Gazebo Task 2
 
@@ -272,15 +299,15 @@ from soft or angled surfaces.
 
 ### Task 2 validation
 
-Two headless runs on Jazzy at 0.15 m/s with sensor noise, starting centered
+Two headless runs on Jazzy at 0.15 m/s with sensor and encoder noise, starting centered
 in the right lane.
 
 | Metric | Run 1 | Run 2 |
 | --- | ---: | ---: |
-| Completion time (simulation) | 67.85 s | 67.85 s |
-| Final stop position from the start | 10.042 m | 10.039 m |
-| Minimum conservative obstacle clearance | 68.7 mm | 76.0 mm |
-| Minimum wheel clearance from the outer tape | 37.5 mm | 43.0 mm |
+| Completion time (simulation) | 67.8 s | 67.8 s |
+| Final stop position from the start | 10.111 m | 10.085 m |
+| Minimum conservative obstacle clearance | 71.7 mm | 76.0 mm |
+| Minimum clearance from the outer tape | 36.2 mm | 50.7 mm |
 
 The wheels cross the shared center tape during both lane changes. The controller
-stops 3 cm past the finish line, to cover odometry error.
+aims to stop 8 cm past the finish line, to cover odometry error.

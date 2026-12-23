@@ -1,5 +1,8 @@
 # MCT443s autonomous car
 
+New here? Start with the [simulation guide (PDF)](docs/simulation_guide.pdf). It explains the car
+model, state estimation and noise, and how to run everything.
+
 | Folder | Contents |
 | --- | --- |
 | `src/` | ROS 2 Jazzy and Gazebo simulation of Task 1 and Task 2. The repository root is the colcon workspace. |
@@ -8,6 +11,7 @@
 | `car/ros_link/` | ROS 2 nodes and sketch for linking the real car to ROS 2. The car does not use them yet. |
 | `matlab/` | MATLAB and Simulink simulation of both tasks for the caster car with an EKF, with videos, the optional part of the project. Start with [matlab/README.md](matlab/README.md). |
 | `results/` | Videos, plots, data and ROS node graphs of one recorded simulation run per task, with the caster car. |
+| `docs/` | The simulation guide as a PDF, for ROS 2 and MATLAB. |
 | `cad/` | Autodesk Inventor model of the car. |
 | `hardware/` | Fritzing wiring diagram that matches the ESP32 sketches, and a picture of it. |
 

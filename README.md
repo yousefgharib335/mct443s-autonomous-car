@@ -6,7 +6,7 @@
 | `car/pi/` | Program that runs on the real car's Raspberry Pi: camera lane detection and steering. |
 | `car/esp32/` | Arduino sketches for the real car's ESP32: motors, encoders and gyro. |
 | `car/ros_link/` | ROS 2 nodes and sketch for linking the real car to ROS 2. The car does not use them yet. |
-| `matlab/` | MATLAB and Simulink simulation of both tasks, the optional part of the project. Start with [matlab/README.md](matlab/README.md). |
+| `matlab/` | MATLAB and Simulink simulation of both tasks for the caster car, with videos, the optional part of the project. Start with [matlab/README.md](matlab/README.md). |
 | `results/` | Videos, plots, data and ROS node graphs of one recorded simulation run per task. |
 | `cad/` | Autodesk Inventor model of the car. |
 | `hardware/` | Fritzing wiring diagram that matches the ESP32 sketches, and a picture of it. |

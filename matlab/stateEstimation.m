@@ -3,9 +3,11 @@ function estimate = stateEstimation(previousEstimate, encoderDistance, yawMeasur
 % encoderDistance is the accumulated wheel distance since the previous
 % odometry update; this supports the 30 Hz odometry / 300 Hz plant schedule.
 
-    ds = encoderDistance;
-    if p.encoderDistanceNoiseStd > 0
-        ds = ds + p.encoderDistanceNoiseStd*randn;
+    % Slip error grows with the square root of distance, so it does not depend
+    % on the update rate.
+    ds = encoderDistance*(1+p.encoderScaleError);
+    if p.encoderSlipStd > 0
+        ds = ds + p.encoderSlipStd*sqrt(abs(encoderDistance))*randn;
     end
     estimate = previousEstimate(:);
     estimate(1) = estimate(1) + ds*cos(yawMeasured);

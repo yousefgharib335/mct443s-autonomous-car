@@ -4,6 +4,12 @@ The optional MATLAB/Simulink part of the project. It simulates Task 1 (lane
 following) and Task 2 (obstacle avoidance with two lane changes) twice: as plain
 MATLAB scripts and as a Simulink model. Both use the same algorithm files.
 
+This is the **caster version**: two driven wheels at the back and a ball caster at
+the front. The caster is drawn in the videos but does not change the motion, because
+this model has no front wheel physics.
+
+Videos: [Task 1](videos/task1_matlab_caster.mp4), [Task 2](videos/task2_matlab_caster.mp4)
+
 ## Run it
 
 In MATLAB, open this folder and type:
@@ -18,6 +24,7 @@ runSimulinkTasks      % both tasks in MCT443s_AMR_Final.slx
 runRobustnessTests    % start offsets, sensor errors, moved obstacles
 runSpeedTests         % 0.10 to 0.25 m/s
 runFinalMasterSuite   % everything, about 10 minutes
+recordVideo(2)        % video of the last saved Task 2 run, about 5 minutes
 ```
 
 The scripts need only MATLAB. The model needs Simulink. It is saved for R2024b,

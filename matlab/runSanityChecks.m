@@ -80,6 +80,15 @@ function checks = runSanityChecks()
         (p.cameraFarDistance+p.cameraNearDistance)/2)*sin(correctionInfo.pose(3));
     assert(abs(predicted-0.05) < 0.01, 'Camera correction does not match the camera.');
 
+    % Encoder errors: a constant scale error plus random slip.
+    moved = zeros(1,200);
+    for trial = 1:200
+        after = stateEstimation([0;0;0],1,0,p);
+        moved(trial) = after(1);
+    end
+    assert(abs(mean(moved)-1-p.encoderScaleError) < 4*p.encoderSlipStd/sqrt(200) && ...
+        abs(std(moved)/p.encoderSlipStd-1) < 0.25, 'Encoder errors are wrong.');
+
     % Vehicle footprint drawing geometry must close and have four corners.
     [vx,vy] = vehicleFootprintVertices([0;0;deg2rad(30)],p.vehicleLength,p.vehicleWidth);
     assert(numel(vx)==5 && numel(vy)==5 && vx(1)==vx(end) && vy(1)==vy(end), ...
@@ -89,6 +98,7 @@ function checks = runSanityChecks()
         'collisionSAT',true,'cameraTask1',true,'cameraTask2',true, ...
         'adjacentLanePairing',true,'lidarScanFlagPreserved',true, ...
         'sensorDropoutSafeStop',true, ...
-        'ultrasonic',true,'cameraCorrection',true,'vehicleFootprint',true);
+        'ultrasonic',true,'cameraCorrection',true,'encoderErrors',true, ...
+        'vehicleFootprint',true);
     fprintf('All MATLAB sanity and regression checks passed (%d checks).\n', numel(fieldnames(checks)));
 end

@@ -1,18 +1,18 @@
 Task,Metric,MATLAB_Model,Simulink_Model,Diff_SL_minus_ML
 Task 1,Completion time (s),66.667,66.720,+0.053
-Task 1,Lateral RMSE 300Hz (m),0.0072,0.0072,+0.0000
+Task 1,Lateral RMSE 300Hz (m),0.0072,0.0072,-0.0000
 Task 1,Lateral RMSE 20Hz (m),0.0073,0.0072,-0.0000
 Task 1,Speed tracking RMSE (m/s),0.0041,0.0059,+0.0018
 Task 1,Collision events,0,0,0
 Task 1,Outer boundary violations,0,0,0
 Task 1,Validation,PASS,PASS,MATCH
-Task 2,Completion time (s),67.640,67.703,+0.063
-Task 2,Lateral RMSE curr-pos 300Hz,0.0023,0.0013,-0.0010
-Task 2,Lateral RMSE curr-pos 20Hz,0.0023,0.0015,-0.0008
-Task 2,Max |err| curr-pos 20Hz (m),0.0068,0.0049,-0.0018
+Task 2,Completion time (s),67.647,67.710,+0.063
+Task 2,Lateral RMSE curr-pos 300Hz,0.0017,0.0014,-0.0003
+Task 2,Lateral RMSE curr-pos 20Hz,0.0017,0.0015,-0.0002
+Task 2,Max |err| curr-pos 20Hz (m),0.0051,0.0044,-0.0006
 Task 2,Speed tracking RMSE (m/s),0.0041,0.0059,+0.0018
-Task 2,Min obstacle clearance (m),0.1632,0.1649,+0.0017
-Task 2,Min boundary clearance (m),0.0571,0.0563,-0.0008
+Task 2,Min obstacle clearance (m),0.1634,0.1665,+0.0031
+Task 2,Min boundary clearance (m),0.0557,0.0556,-0.0001
 Task 2,Center-line crossings (info),2,2,+0
 Task 2,Lane changes completed,2,2,0
 Task 2,Collision events,0,0,0

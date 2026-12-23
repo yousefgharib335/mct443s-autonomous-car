@@ -12,6 +12,12 @@ p.b = 0.2214;                  % m, rear wheel centre separation
 p.vehicleLength = 0.306;       % m, full car length including the front sensors
 p.vehicleWidth = 0.250;        % m, full car width across the tires
 
+% Ball caster at the front, from "caster cad for ros.iam". The motion model
+% treats it as a free support, so these numbers are only used to draw the car.
+p.casterX = 0.087;             % m, ball centre ahead of the car centre
+p.casterRadius = 0.008;        % m
+p.bodyPitch = deg2rad(2.4);    % nose down, because the ball sits 6.1 mm high in the CAD
+
 % Multi-rate simulation scheduler.
 % 300 Hz is a common integer base for 20/50/30/15 Hz sensor/control rates.
 p.simHz = 300;
@@ -38,7 +44,7 @@ p.lookahead = 0.22;             % m, ROS Task 2 controller
 p.cameraPositionGain = 0.025;
 p.cameraHeadingGain = 0.075;   % rad per m
 p.maxCameraError = 0.10;       % m
-p.finishMargin = 0.03;         % m, drive past the line to cover odometry error
+p.finishMargin = 0.08;         % m, drive past the line to cover odometry error
 
 % Simplified closed-loop wheel-speed actuator model.
 % These are tunable MATLAB assumptions; motor electrical constants were not
@@ -69,7 +75,10 @@ p.expectedLaneWidthFraction = 0.55; % image-pair preference, synthetic-camera as
 % IMU / encoder noise: configurable simulation assumptions
 p.imuNoiseStd = deg2rad(0.2);
 p.imuBias = 0;
-p.encoderDistanceNoiseStd = 0; % m per odometry update; zero by default
+% Encoder errors, the same sizes as encoder_sim.py in ROS (0.3 % and 2 mm per
+% wheel), for the average of the two wheels.
+p.encoderScaleError = 0.002;   % the encoders read 0.2 % too far, like a slightly wrong wheel radius
+p.encoderSlipStd = 0.0014;     % m after 1 m of travel, random slip
 
 % Obstacle sensor for Task 2: 'ultrasonic' (the default in ROS) or 'lidar'.
 p.obstacleSensor = 'ultrasonic';

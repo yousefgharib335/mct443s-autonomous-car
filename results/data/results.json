@@ -2,25 +2,29 @@
   "task1": {
     "task": 1,
     "finished": true,
-    "time_s": 66.9,
-    "final_x_m": 10.085,
+    "time_s": 66.85,
+    "final_x_m": 10.059,
     "min_outer_tape_clearance_mm": 46.8,
-    "samples": 1369,
+    "samples": 1365,
     "max_lateral_error_mm": 20.0,
     "rms_lateral_error_mm": 4.7,
-    "passed": true
+    "passed": true,
+    "estimator": "ekf",
+    "estimate_max_error_x_mm": 28.3,
+    "estimate_max_error_y_mm": 20.0
   },
   "task2": {
     "task": 2,
     "finished": true,
-    "time_s": 67.75,
-    "final_x_m": 10.081,
-    "min_outer_tape_clearance_mm": 56.1,
-    "samples": 1406,
-    "min_obstacle_clearance_mm": 75.4,
+    "time_s": 67.7,
+    "final_x_m": 10.075,
+    "min_outer_tape_clearance_mm": 64.0,
+    "samples": 1384,
+    "min_obstacle_clearance_mm": 48.5,
     "correct_lane_at_obstacles": true,
     "passed": true,
-    "estimate_max_error_x_mm": 17.4,
-    "estimate_max_error_y_mm": 29.5
+    "estimate_max_error_x_mm": 8.7,
+    "estimate_max_error_y_mm": 28.2,
+    "estimator": "ekf"
   }
 }

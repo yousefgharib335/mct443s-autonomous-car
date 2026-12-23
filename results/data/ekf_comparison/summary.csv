@@ -1,0 +1,16 @@
+task,noise_seed,method,rms_along_mm,rms_sideways_mm,rms_heading_deg,max_sideways_mm
+1,1,fixed_gain,25.64,5.4,0.68,20.83
+1,1,fixed_gain_rear_axle,25.64,5.45,0.68,21.64
+1,1,ekf,25.64,2.6,0.38,18.38
+1,2,fixed_gain,13.84,4.22,0.53,16.64
+1,2,fixed_gain_rear_axle,13.84,4.28,0.53,17.3
+1,2,ekf,13.87,2.21,0.31,14.95
+2,1,fixed_gain,27.52,14.9,0.87,42.76
+2,1,fixed_gain_rear_axle,26.74,9.58,0.87,40.81
+2,1,ekf,26.39,7.18,0.75,35.52
+2,2,fixed_gain,15.84,15.61,0.93,45.62
+2,2,fixed_gain_rear_axle,15.06,10.43,0.94,43.81
+2,2,ekf,15.1,7.8,0.8,38.41
+2,3,fixed_gain,15.55,14.0,0.95,43.94
+2,3,fixed_gain_rear_axle,14.63,10.95,0.96,44.8
+2,3,ekf,12.31,8.23,0.83,39.71

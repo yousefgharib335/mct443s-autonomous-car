@@ -19,6 +19,9 @@ class UltrasonicSim(Node):
         super().__init__('ultrasonic_sim')
         self.noise = self.declare_parameter('noise_stddev', 0.003).value
         self.missed = self.declare_parameter('missed_echo_rate', 0.02).value
+        seed = self.declare_parameter('seed', 0).value  # 0 means different on each run.
+        if seed:
+            random.seed(seed)
         if self.noise < 0.0 or not 0.0 <= self.missed < 1.0:
             raise ValueError('noise_stddev must be nonnegative and missed_echo_rate within [0, 1)')
         self.ranges = self.create_publisher(Range, 'ultrasonic/range', qos_profile_sensor_data)

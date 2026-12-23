@@ -47,6 +47,9 @@ class EncoderSim(Node):
         if radius <= 0.0 or self.track <= 0.0 or min(ticks, scale, slip) < 0:
             raise ValueError('wheel sizes must be positive and encoder errors nonnegative')
         step = 2.0 * math.pi * radius / ticks if ticks else 0.0
+        seed = self.declare_parameter('seed', 0).value  # 0 means different on each run.
+        if seed:
+            random.seed(seed)
         # Each run draws one constant error per wheel, like a slightly wrong wheel radius.
         errors = [random.gauss(0.0, scale) for _ in range(2)]
         self.left, self.right = (Encoder(step, 1.0 + error, slip) for error in errors)

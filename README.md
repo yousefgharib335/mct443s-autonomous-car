@@ -14,7 +14,7 @@
 The real car is described in [car/README.md](car/README.md). The rest of this
 page is about the simulation.
 
-This workspace starts Task 1 with two ROS 2 nodes for black-tape lane detection and IMU-assisted steering. The first integration target is Ubuntu 24.04 with ROS 2 Jazzy. The controller publishes a forward velocity and yaw-rate setpoint, which a simulator or vehicle driver can consume.
+This workspace starts Task 1 with two ROS 2 nodes for black-tape lane detection and IMU-assisted steering. The first integration target is Ubuntu 24.04 with ROS 2 Jazzy. The controller publishes a forward velocity and yaw-rate setpoint, which a simulator or vehicle driver can consume. In the simulation, an extended Kalman filter (EKF) estimates the car's position, see [Position estimate](#position-estimate).
 
 ## Build and launch
 
@@ -91,7 +91,8 @@ $\Delta\phi_R$, the axle midpoint travels
 $\Delta s=r(\Delta\phi_L+\Delta\phi_R)/2$ and changes heading by
 $\Delta\theta=r(\Delta\phi_R-\Delta\phi_L)/b$. Task 1 uses forward progress
 from wheel odometry to stop at the finish. Task 2 projects incremental wheel
-travel using IMU yaw to maintain its course-relative pose estimate.
+travel using IMU yaw, and corrects with the camera, to maintain its course-relative pose estimate.
+With the EKF, Task 1 does the same.
 
 ## ROS 2 node and topic diagram
 
@@ -109,7 +110,7 @@ flowchart LR
     State["robot_state_publisher"]
     RViz["RViz (optional)"]
     Measure["Validation subscriber"]
-    Diagnostics["Task 2 diagnostics"]
+    Diagnostics["Diagnostics"]
 
     Gazebo -->|"Gazebo Transport sensor and state data"| Bridge
     Bridge -->|"Gazebo Transport drive command"| Gazebo
@@ -123,7 +124,7 @@ flowchart LR
     Lane -->|"/lane/center"| Control
     Obstacle -->|"/obstacles/detected"| Control
     Control -->|"/cmd_vel"| Bridge
-    Control -->|"/task2/pose and /task2/state"| Diagnostics
+    Control -->|"/task1/pose, or /task2/pose and /task2/state"| Diagnostics
     Bridge -->|"/joint_states and /clock"| State
     State -->|"/robot_description, /tf and /tf_static"| RViz
     Bridge -->|"/camera/image_raw, /tf and /clock"| RViz
@@ -158,6 +159,8 @@ Stop the launch with Ctrl+C.
 | `obstacle_sensor` | `ultrasonic` | Task 2 sensor, `ultrasonic` or `lidar`. |
 | `camera_pitch_deg` | `15.0` | How far the camera points below horizontal. |
 | `sensor_noise` | `true` | Set `false` for ideal sensors. |
+| `noise_seed` | `0` | A number above 0 repeats the same encoder errors and gyro bias. `0` gives new ones on each run. |
+| `estimator` | `ekf` | `ekf` or `fixed_gain`, see Position estimate. |
 | `forward_speed` | `0.15` | Speed in m/s. |
 | `start_y`, `start_yaw` | lane center, `0.0` | Start offset in m and rad. |
 
@@ -225,6 +228,57 @@ The launch prints the error it drew. Over 10 m the distance error is about
 24 mm (one standard deviation), so both controllers aim 8 cm past the finish line.
 `sensor_noise:=false` turns the encoder errors off too. The `/tf` pose shown in RViz is still exact.
 
+### Position estimate
+
+The wheels and gyro give the car's position and heading, and the camera corrects them.
+`estimator` picks how much each camera reading counts. The code of both is in
+[pose_estimators.py](src/mct443s_navigation/mct443s_navigation/pose_estimators.py).
+
+| `estimator` | Method |
+| --- | --- |
+| `fixed_gain` | The same share of each camera error is always added to the estimate. |
+| `ekf` (default) | An extended Kalman filter works out the share from how uncertain it is. |
+
+To use the older method:
+
+```bash
+ros2 launch mct443s_simulation track.launch.py task:=2 lane_following:=true gui:=true estimator:=fixed_gain
+```
+
+The EKF state is $(x, y, \theta)$ of the rear axle midpoint. With wheel travel $d$, gyro heading
+change $\Delta\theta$, lane center $y_{lane}$ and view distance $L$ ahead of the axle:
+
+$$
+x \leftarrow x + d\cos\theta,\qquad y \leftarrow y + d\sin\theta,\qquad
+\theta \leftarrow \theta + \Delta\theta,\qquad
+z = y - y_{lane} + L\sin\theta
+$$
+
+$z$ is how far left of the lane center the camera looks. It says nothing about $x$, so neither
+method corrects the distance along the track.
+
+In Task 1, `fixed_gain` steers straight from the camera and gyro, with no position estimate. `ekf`
+steers from the filter instead and assumes the car starts centered and straight. The
+filter then corrects a small start offset. It publishes `/task1/pose`.
+
+Both methods were given the same recorded sensor data, two Task 1 runs and
+three Task 2 runs, and compared with Gazebo's true position. For Task 1, `fixed_gain` here means the
+Task 2 method applied to that data.
+
+| Average RMS error of the estimate | `fixed_gain` | `ekf` |
+| --- | ---: | ---: |
+| Task 1 sideways | 4.8 mm | 2.4 mm |
+| Task 1 heading | 0.61 degrees | 0.34 degrees |
+| Task 2 sideways | 14.8 mm | 7.7 mm |
+| Task 2 heading | 0.92 degrees | 0.79 degrees |
+
+In Task 2, much of the sideways gain comes from tracking the rear axle, not from the filter. `fixed_gain`
+with that change alone gives 10.3 mm. The EKF's heading noise was tuned on one of the
+Task 2 runs. With the first, smaller value the EKF was no better than `fixed_gain` in heading.
+
+The graph is [ekf_comparison.png](results/plots/ekf_comparison.png), and its data is in
+`results/data/ekf_comparison/`.
+
 ### Sensor noise
 
 The camera, gyro and obstacle sensors have Gaussian noise, and the gyro also has a bias
@@ -249,16 +303,16 @@ Gazebo ground truth, and `"passed": true` when the run meets the task.
 
 ### Task 1 validation
 
-Two headless runs on Jazzy at 0.15 m/s with sensor and encoder noise. They started 2 cm
-off center and 0.02 rad off heading, one to each side.
+Headless runs on Jazzy at 0.15 m/s with sensor and encoder noise, two with each method. They started
+2 cm off center and 0.02 rad off heading, one to each side, with `noise_seed` 1 and 2.
 
-| Metric | Run 1 | Run 2 |
-| --- | ---: | ---: |
-| Completion time (simulation) | 66.85 s | 66.85 s |
-| Maximum lateral error, including the start offset | 20.0 mm | 20.0 mm |
-| RMS lateral error | 6.8 mm | 6.6 mm |
-| Minimum clearance from the tape | 46.8 mm | 46.8 mm |
-| Final stop position from the start | 10.065 m | 10.092 m |
+| Metric | `ekf`, seed 1 | `ekf`, seed 2 | `fixed_gain`, seed 1 | `fixed_gain`, seed 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Completion time (simulation) | 66.9 s | 66.85 s | 66.85 s | 66.9 s |
+| Maximum lateral error, including the start offset | 20.0 mm | 20.0 mm | 20.0 mm | 20.0 mm |
+| RMS lateral error | 5.0 mm | 4.8 mm | 6.9 mm | 6.2 mm |
+| Minimum clearance from the tape | 46.8 mm | 46.8 mm | 46.8 mm | 46.8 mm |
+| Final stop position from the start | 10.043 m | 10.071 m | 10.050 m | 10.074 m |
 
 ## Gazebo Task 2
 
@@ -278,7 +332,7 @@ lane change when the ultrasonic sensor sees an obstacle 1.1 m ahead.
 | /scan | LiDAR scan, only with `obstacle_sensor:=lidar`. |
 | /obstacles/detected | Obstacle positions in the sensor frame as PoseArray. An ultrasonic echo is placed straight ahead. Empty messages indicate a clear scan. |
 | /lane/center | Camera measurement used for steering between lane changes. |
-| /task2/pose | Course-relative estimate from incremental wheel odometry and IMU yaw. |
+| /task2/pose | Course-relative estimate from wheel odometry, IMU yaw and the camera. |
 | /task2/state | Controller state, including switching_left, switching_right, and finished. |
 | /cmd_vel | Speed and steering commands to the Gazebo differential drive. |
 
@@ -299,15 +353,17 @@ from soft or angled surfaces.
 
 ### Task 2 validation
 
-Two headless runs on Jazzy at 0.15 m/s with sensor and encoder noise, starting centered
-in the right lane.
+Headless runs on Jazzy at 0.15 m/s with sensor and encoder noise, three with each method, starting
+centered in the right lane. The number is the `noise_seed`.
 
-| Metric | Run 1 | Run 2 |
-| --- | ---: | ---: |
-| Completion time (simulation) | 67.8 s | 67.8 s |
-| Final stop position from the start | 10.111 m | 10.085 m |
-| Minimum conservative obstacle clearance | 71.7 mm | 76.0 mm |
-| Minimum clearance from the outer tape | 36.2 mm | 50.7 mm |
+| Metric | `ekf` 1 | `ekf` 2 | `ekf` 3 | `fixed_gain` 1 | `fixed_gain` 2 | `fixed_gain` 3 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Completion time (simulation) | 67.8 s | 67.75 s | 67.75 s | 67.85 s | 67.9 s | 67.8 s |
+| Final stop position from the start | 10.038 m | 10.062 m | 10.063 m | 10.035 m | 10.057 m | 10.072 m |
+| Minimum conservative obstacle clearance | 51.0 mm | 53.7 mm | 52.7 mm | 83.3 mm | 78.2 mm | 68.9 mm |
+| Minimum clearance from the outer tape | 34.9 mm | 40.0 mm | 61.3 mm | 22.6 mm | 19.6 mm | 37.9 mm |
+
+With the EKF the car stayed further from the outer tape, but passed closer to the obstacles.
 
 The wheels cross the shared center tape during both lane changes. The controller
 aims to stop 8 cm past the finish line, to cover odometry error.

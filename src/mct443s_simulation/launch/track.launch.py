@@ -170,7 +170,7 @@ def wsl_gui_environment():
 
 
 def navigation_nodes(task, lane_share, start_y, start_yaw, rows, view, finish_distance,
-                     obstacle_sensor, noise, mount_x):
+                     obstacle_sensor, noise, mount_x, seed, estimator):
     enabled = IfCondition(LaunchConfiguration('lane_following'))
     speed = LaunchConfiguration('forward_speed')
     # The gyro has no absolute heading, as on the real MPU6050.
@@ -183,7 +183,8 @@ def navigation_nodes(task, lane_share, start_y, start_yaw, rows, view, finish_di
             PythonLaunchDescriptionSource(str(lane_share / 'launch/lane_following.launch.py')),
             launch_arguments={
                 'forward_speed': speed,
-                **{key: str(value) for key, value in rows.items()},
+                'estimator': estimator,
+                **{key: str(value) for key, value in {**rows, **view}.items()},
                 'course_length': str(10.0 + FINISH_MARGIN),
                 'finish_heading_distance': str(finish_distance + FINISH_MARGIN),
             }.items(),
@@ -193,7 +194,7 @@ def navigation_nodes(task, lane_share, start_y, start_yaw, rows, view, finish_di
     if obstacle_sensor == 'ultrasonic':
         nodes.append(Node(
             package='mct443s_navigation', executable='ultrasonic_sim', output='screen',
-            parameters=[{} if noise else {'noise_stddev': 0.0, 'missed_echo_rate': 0.0}],
+            parameters=[{'seed': seed} if noise else {'noise_stddev': 0.0, 'missed_echo_rate': 0.0}],
             condition=enabled,
         ))
     return nodes + [
@@ -210,6 +211,7 @@ def navigation_nodes(task, lane_share, start_y, start_yaw, rows, view, finish_di
             package='mct443s_navigation', executable='task2_controller', output='screen',
             parameters=[{
                 'forward_speed': ParameterValue(speed, value_type=float),
+                'estimator': estimator,
                 'start_y': start_y,
                 'start_yaw': start_yaw,
                 **view,
@@ -230,6 +232,9 @@ def start_simulation(context):
     task = int(LaunchConfiguration('task').perform(context))
     if task not in (1, 2):
         raise ValueError('task must be 1 or 2')
+    estimator = LaunchConfiguration('estimator').perform(context)
+    if estimator not in ('ekf', 'fixed_gain'):
+        raise ValueError('estimator must be ekf or fixed_gain')
     obstacle_sensor = LaunchConfiguration('obstacle_sensor').perform(context)
     if obstacle_sensor not in OBSTACLE_SENSORS:
         raise ValueError(f'obstacle_sensor must be one of {sorted(OBSTACLE_SENSORS)}')
@@ -238,6 +243,7 @@ def start_simulation(context):
     start_yaw = float(LaunchConfiguration('start_yaw').perform(context))
     pitch = math.radians(float(LaunchConfiguration('camera_pitch_deg').perform(context)))
     rows = detection_rows(pitch)
+    seed = int(LaunchConfiguration('noise_seed').perform(context))
     noise = IfCondition(LaunchConfiguration('sensor_noise')).evaluate(context)
     if not all(math.isfinite(value) for value in (start_y, start_yaw)):
         raise ValueError('Start position and heading must be finite.')
@@ -256,6 +262,8 @@ def start_simulation(context):
         bridge_config = task2_config
     gui = IfCondition(LaunchConfiguration('gui')).evaluate(context)
     command = ['gz', 'sim', '-r', '-v', '3']
+    if seed:
+        command.extend(['--seed', str(seed)])
     if not gui:
         command.extend(['-s', '--headless-rendering'])
     gui_environment = wsl_gui_environment()
@@ -272,6 +280,7 @@ def start_simulation(context):
             on_exit=[EmitEvent(event=Shutdown(reason='Gazebo exited'))],
         )),
         LogInfo(msg=f'Generated Gazebo world: {path}'),
+        LogInfo(msg=f'Position estimate: {estimator}'),
         simulator,
         Node(
             package='ros_gz_bridge', executable='parameter_bridge',
@@ -281,7 +290,7 @@ def start_simulation(context):
         # Runs without lane_following too, because it is the source of /odom.
         Node(
             package='mct443s_navigation', executable='encoder_sim', output='screen',
-            parameters=[{} if noise else {
+            parameters=[{'seed': seed} if noise else {
                 'ticks_per_revolution': 0, 'scale_error_stddev': 0.0, 'slip_stddev': 0.0}],
         ),
         Node(
@@ -301,7 +310,7 @@ def start_simulation(context):
             condition=IfCondition(LaunchConfiguration('rviz')),
         ),
         *navigation_nodes(task, lane_share, start_y, start_yaw, rows, camera_view(pitch),
-                          finish_view_distance(pitch), obstacle_sensor, noise, mount_x),
+                          finish_view_distance(pitch), obstacle_sensor, noise, mount_x, seed, estimator),
     ]
 
 
@@ -317,5 +326,7 @@ def generate_launch_description():
         DeclareLaunchArgument('camera_pitch_deg', default_value='15.0'),
         DeclareLaunchArgument('obstacle_sensor', default_value='ultrasonic'),
         DeclareLaunchArgument('sensor_noise', default_value='true'),
+        DeclareLaunchArgument('noise_seed', default_value='0'),
+        DeclareLaunchArgument('estimator', default_value='ekf'),
         OpaqueFunction(function=start_simulation),
     ])

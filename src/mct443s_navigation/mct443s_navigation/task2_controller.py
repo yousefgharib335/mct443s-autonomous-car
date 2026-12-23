@@ -13,10 +13,7 @@ from sensor_msgs.msg import Imu
 from std_msgs.msg import String
 
 from .lane_math import quaternion_yaw
-
-
-def wrap(angle):
-    return math.atan2(math.sin(angle), math.cos(angle))
+from .pose_estimators import ESTIMATORS, wrap
 
 
 @dataclass
@@ -38,30 +35,30 @@ class Task2Controller(Node):
     sensor_timeout = 0.45
     course_length = 10.0
     lookahead = 0.22
-    # Corrections per camera frame. They cancel gyro drift over several seconds.
-    camera_position_gain = 0.025
-    camera_heading_gain = 0.075
-    max_camera_error = 0.10
 
     def __init__(self):
         super().__init__('task2_controller')
         self.speed = self.declare_parameter('forward_speed', 0.15).value
-        self.y = self.declare_parameter('start_y', -0.2).value
-        self.start_yaw = self.declare_parameter('start_yaw', 0.0).value
+        start_y = self.declare_parameter('start_y', -0.2).value
+        start_yaw = self.declare_parameter('start_yaw', 0.0).value
         # Obstacle sensor position ahead of base_link, and the range that starts a lane change.
         self.sensor_mount_x = self.declare_parameter('sensor_mount_x', 0.1398).value
         self.switch_range = self.declare_parameter('switch_range', 1.10).value
         # Floor half-width in view and distance ahead of base_link, at the detection rows.
         self.view_half_width = self.declare_parameter('view_half_width', 0.36).value
-        self.view_distance = self.declare_parameter('view_distance', 0.55).value
+        view_distance = self.declare_parameter('view_distance', 0.55).value
+        # base_link is this far ahead of the rear axle. Only the EKF uses it.
+        axle_offset = self.declare_parameter('axle_offset', 0.062).value
+        estimator = self.declare_parameter('estimator', 'fixed_gain').value
+        if estimator not in ESTIMATORS:
+            raise ValueError(f'estimator must be one of {sorted(ESTIMATORS)}')
+        self.pose = ESTIMATORS[estimator](0.0, start_y, start_yaw, view_distance, axle_offset)
         # The tape ends at the finish, so the camera loses it this far before the line.
         self.finish_view = self.declare_parameter('finish_view_distance', 0.85).value
         # Drive this far past the line, to cover odometry error.
         self.finish_margin = self.declare_parameter('finish_margin', 0.08).value
-        self.heading_correction = 0.0
         if not 0.0 < self.speed <= 0.25:
             raise ValueError('Task 2 forward_speed must be greater than 0 and at most 0.25 m/s.')
-        self.x = 0.0
         self.lane = 'right'
         self.change = None
         self.changes_completed = 0
@@ -79,6 +76,14 @@ class Task2Controller(Node):
         self.create_subscription(Odometry, 'odom', self.on_odometry, qos_profile_sensor_data)
         self.create_timer(0.05, self.update, clock=Clock(clock_type=ClockType.STEADY_TIME))
 
+    @property
+    def x(self):
+        return self.pose.x
+
+    @property
+    def y(self):
+        return self.pose.y
+
     def on_center(self, message):
         center = message.point.x
         self.center = (center, time.monotonic()) if -1 <= center <= 1 else None
@@ -89,13 +94,8 @@ class Task2Controller(Node):
         """Pull the drifting gyro and odometry estimate toward the lane the camera sees."""
         if self.imu is None or self.change is not None or self.finished:
             return
-        yaw, stamp = self.imu
-        expected = self.y - self.lane_centers[self.lane] + self.view_distance * math.sin(yaw)
-        error = center * self.view_half_width - expected
-        error = max(-self.max_camera_error, min(self.max_camera_error, error))
-        self.y += self.camera_position_gain * error
-        self.heading_correction += self.camera_heading_gain * error
-        self.imu = (wrap(yaw + self.camera_heading_gain * error), stamp)
+        self.pose.correct(center * self.view_half_width, self.lane_centers[self.lane])
+        self.imu = (self.pose.yaw, self.imu[1])
 
     def on_imu(self, message):
         q = message.orientation
@@ -105,8 +105,9 @@ class Task2Controller(Node):
             return
         if self.imu_origin is None:
             self.imu_origin = yaw
-        heading = yaw - self.imu_origin + self.start_yaw + self.heading_correction
-        self.imu = (wrap(heading), time.monotonic())
+        stamp = message.header.stamp.sec + message.header.stamp.nanosec * 1e-9
+        self.pose.set_heading(wrap(yaw - self.imu_origin), stamp)
+        self.imu = (self.pose.yaw, time.monotonic())
 
     def on_odometry(self, message):
         p = message.pose.pose.position
@@ -121,9 +122,8 @@ class Task2Controller(Node):
             return
         old_x, old_y, old_yaw, _ = previous
         distance = (p.x - old_x) * math.cos(old_yaw) + (p.y - old_y) * math.sin(old_yaw)
-        heading = self.imu[0]
-        self.x += distance * math.cos(heading)
-        self.y += distance * math.sin(heading)
+        self.pose.move(distance)
+        heading = self.pose.yaw
         estimate = PoseStamped()
         estimate.header.stamp = message.header.stamp
         estimate.header.frame_id = 'course'

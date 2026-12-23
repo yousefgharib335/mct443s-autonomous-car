@@ -15,6 +15,9 @@ def generate_launch_description():
         DeclareLaunchArgument('row_end', default_value='0.90'),
         DeclareLaunchArgument('course_length', default_value='0.0'),
         DeclareLaunchArgument('finish_heading_distance', default_value='0.0'),
+        DeclareLaunchArgument('estimator', default_value='fixed_gain'),
+        DeclareLaunchArgument('view_half_width', default_value='0.36'),
+        DeclareLaunchArgument('view_distance', default_value='0.87'),
         Node(
             package='mct443s_navigation', executable='lane_detector', output='screen',
             parameters=[{
@@ -26,8 +29,10 @@ def generate_launch_description():
         Node(
             package='mct443s_navigation', executable='lane_controller', output='screen',
             parameters=[{
-                key: ParameterValue(LaunchConfiguration(key), value_type=float)
-                for key in ('forward_speed', 'course_length', 'finish_heading_distance')
+                'estimator': ParameterValue(LaunchConfiguration('estimator'), value_type=str),
+                **{key: ParameterValue(LaunchConfiguration(key), value_type=float)
+                   for key in ('forward_speed', 'course_length', 'finish_heading_distance',
+                               'view_half_width', 'view_distance')},
             }],
             remappings=[
                 ('imu/data', LaunchConfiguration('imu_topic')),

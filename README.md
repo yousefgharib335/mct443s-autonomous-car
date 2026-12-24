@@ -3,16 +3,18 @@
 | Folder | Contents |
 | --- | --- |
 | `src/` | ROS 2 Jazzy and Gazebo simulation of Task 1 and Task 2. The repository root is the colcon workspace. |
-| `car/pi/` | Program that runs on the real car's Raspberry Pi: camera lane detection and steering. |
-| `car/esp32/` | Arduino sketches for the real car's ESP32: motors, encoders and gyro. |
-| `car/ros_link/` | ROS 2 nodes and sketch for linking the real car to ROS 2. The car does not use them yet. |
+| `car/pi/` | Programs that run on the real car's Raspberry Pi: lane detection, EKF, Task 1 and Task 2, with or without ROS 2. |
+| `car/pi/ros2/` | ROS 2 package `car_ros`, the five nodes that drive the real car, and the script that starts them. |
+| `car/esp32/` | Arduino sketches for the real car's ESP32: motors, encoders, gyro and ultrasonic. `task2_ultrasonic` works for both tasks. |
+| `car/ros_link/` | The first ROS 2 link for the real car, replaced by `car/pi/ros2/`. |
 | `matlab/` | MATLAB and Simulink simulation of both tasks for the caster car with an EKF, with videos, the optional part of the project. Start with [matlab/README.md](matlab/README.md). |
 | `results/` | Videos, plots, data and ROS node graphs of one recorded simulation run per task, with the caster car. |
 | `cad/` | Autodesk Inventor model of the car. |
 | `hardware/` | Fritzing wiring diagram that matches the ESP32 sketches, and a picture of it. It also shows the ultrasonic sensor and the power bank for the Raspberry Pi. |
 
 The real car is described in [car/README.md](car/README.md). The rest of this
-page is about the simulation.
+page is about the simulation. Building here builds only the simulation, because
+`car/COLCON_IGNORE` keeps the car's ROS 2 package out.
 
 This workspace starts Task 1 with two ROS 2 nodes for black-tape lane detection and IMU-assisted steering. The first integration target is Ubuntu 24.04 with ROS 2 Jazzy. The controller publishes a forward velocity and yaw-rate setpoint, which a simulator or vehicle driver can consume. In the simulation, an extended Kalman filter (EKF) estimates the car's position, see [Position estimate](#position-estimate).
 

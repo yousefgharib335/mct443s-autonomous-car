@@ -64,23 +64,65 @@ def read_picture(camera):
     return ok, frame
 
 
-RECORD_FOLDER = FOLDER / "logs" / "frames"
-RECORD_KEEP = 1500
+# The pictures are kept in memory (/dev/shm), not on the SD card: deleting thousands of
+# files made this card hang the whole Pi. They are lost at power off; make_video.py turns
+# each run into a video on the card straight after the run.
+RAM = Path("/dev/shm")
+RECORD_FOLDER = RAM / "auto_frames" if RAM.is_dir() else FOLDER / "logs" / "frames"
+RECORD_KEEP = 800          # About 90 s, as every second picture is kept (about 25 MB)
+RECORD_EVERY = 2
+recorded = 0
 
 
 def record(frame):
-    """Save the picture, named by the clock time in ms, and delete the oldest ones."""
-    RECORD_FOLDER.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(RECORD_FOLDER / f"{time.time() * 1000:.0f}.jpg"), frame,
-                [cv2.IMWRITE_JPEG_QUALITY, 80])
-    pictures = sorted(RECORD_FOLDER.glob("*.jpg"))
-    for old in pictures[:-RECORD_KEEP]:
-        old.unlink()
+    """Save every second picture, named by the clock time in ms, and drop the oldest.
+    A failure here (memory full) only stops the recording, never the lane finding."""
+    global recorded
+    recorded += 1
+    if recorded % RECORD_EVERY:
+        return
+    try:
+        RECORD_FOLDER.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(RECORD_FOLDER / f"{time.time() * 1000:.0f}.jpg"), frame,
+                    [cv2.IMWRITE_JPEG_QUALITY, 80])
+        if recorded % 400 == 0:
+            pictures = sorted(RECORD_FOLDER.glob("*.jpg"))
+            if len(pictures) > RECORD_KEEP + 200:
+                for old in pictures[:len(pictures) - RECORD_KEEP]:
+                    old.unlink()
+    except OSError:
+        pass
+
+
+def tilt_text(detector):
+    """The live tilt and height correction, for the status line."""
+    live = detector.live if detector is not None else None
+    if live is None:
+        return ""
+    return (f" | tilt {math.degrees(live.tilt):.1f} deg (saved {math.degrees(live.saved_tilt):.1f})"
+            f", height {live.height * 100:.1f} cm (saved {live.saved_height * 100:.1f})")
+
+
+TILT_LOG = FOLDER / "logs" / "camera_tilt.csv"
+
+
+def log_tilt(detector):
+    """One line a second: how the live correction moved the calibration."""
+    live = detector.live if detector is not None else None
+    if live is None:
+        return
+    TILT_LOG.parent.mkdir(exist_ok=True)
+    new = not TILT_LOG.exists()
+    with open(TILT_LOG, "a") as file:
+        if new:
+            file.write("clock_ms,tilt_deg,saved_tilt_deg,height_cm,saved_height_cm,pictures_used\n")
+        file.write(f"{time.time() * 1000:.0f},{math.degrees(live.tilt):.2f},{math.degrees(live.saved_tilt):.2f},"
+                   f"{live.height * 100:.2f},{live.saved_height * 100:.2f},{live.used}\n")
 
 
 def describe(result, not_parallel=False):
     if result is None and not_parallel:
-        return "tapes not parallel: the camera moved? Recalibrate"
+        return "lines miss the tapes: the camera moved? Recalibrate"
     if result is None:
         return "lines not found"
     offset = result["offsets"][result["lane"] - 1] * 100
@@ -102,15 +144,18 @@ def main():
     parser.add_argument("--web", type=int, default=0, metavar="PORT",
                         help="show the view on a web page at this port (0 = off)")
     parser.add_argument("--pi", action="store_true", help="print LANE lines for lane_follow.py")
+    parser.add_argument("--fixed-calibration", action="store_true",
+                        help="do not correct the camera tilt and height while driving")
     parser.add_argument("--record", action="store_true",
-                        help="keep the last 1500 pictures (about 90 s) in logs/frames, to check runs")
+                        help="keep about the last 90 s of pictures in logs/frames, to check runs")
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
 
     # Without a calibration for this picture size it only shows the picture,
     # so the camera can still be aimed. It never reports a lane then.
     calibration = FOLDER / "lane_calibration.json"
-    detector = LaneDetector(calibration, args.lanes) if calibration.exists() else None
+    detector = LaneDetector(calibration, args.lanes, live_tilt=not args.fixed_calibration) \
+        if calibration.exists() else None
     if detector is not None and detector.image_size != PICTURE_SIZE:
         detector = None
     if detector is None:
@@ -167,7 +212,9 @@ def main():
                       f"{result['reach']:.3f} {result['lines']}", flush=True)
         if now - last_print >= 1:
             last_print = now
-            print("CAM:", describe(result, detector is not None and detector.not_parallel), flush=True)
+            print("CAM:", describe(result, detector is not None and (detector.not_parallel or detector.off_tape))
+                  + tilt_text(detector), flush=True)
+            log_tilt(detector)
 
         if now - last_save >= 10:
             cv2.imwrite(str(FOLDER / "camera_raw.png"), frame)  # Without drawings
@@ -175,9 +222,12 @@ def main():
             record(frame)
         if result is not None:
             detector.draw(frame, result)
-        label = "NOT CALIBRATED" if detector is None else describe(result, detector.not_parallel).split(" | lines")[0]
+        label = "NOT CALIBRATED" if detector is None else describe(result, detector.not_parallel or detector.off_tape).split(" | lines")[0]
         cv2.putText(frame, label, (10, 25),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 255), 2)
+        if detector is not None and detector.live:
+            cv2.putText(frame, tilt_text(detector)[3:], (10, 50),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 0, 0), 1)
         if args.web:
             web_view.show(frame)
         if now - last_save >= 10:

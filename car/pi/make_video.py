@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a video of a run from the pictures the camera saved during it.
 
-lane_follow.py already keeps the camera's pictures (logs/frames, the last 90 s)
+lane_follow.py and task2.py keep the camera's pictures (in memory, /dev/shm/auto_frames, the last 90 s)
 and writes a log of each run. After a run, type quit and then:
 
     python3 make_video.py                          (the newest run)
@@ -14,10 +14,12 @@ video afterwards keeps the steering loop free, and only small files are written.
 import argparse
 import bisect
 import csv
+import os
 import time
 from pathlib import Path
 
 import cv2
+from camera_lanes import RECORD_FOLDER
 
 from lane_detector import LaneDetector
 
@@ -41,16 +43,18 @@ def main():
         raise SystemExit(f"{log.name} has no rows")
     times = [int(row["clock_ms"]) for row in rows]
 
-    # The pictures, from the run's own folder if it was kept, else from logs/frames
+    # The pictures, from the run's own folder if an older run kept one, else from the
+    # camera's recording in memory (camera_lanes.RECORD_FOLDER). Only the video goes on
+    # the SD card: thousands of picture files there made the card hang the Pi.
     folder = log.with_name(log.stem + "_frames")
     if not folder.is_dir():
-        folder = LOGS / "frames"
+        folder = RECORD_FOLDER
     start, end = times[0] - BEFORE * 1000, times[-1] + AFTER * 1000
     pictures = sorted((p for p in folder.glob("*.jpg") if start <= int(p.stem) <= end),
                       key=lambda p: int(p.stem))
     if len(pictures) < 10:
-        raise SystemExit("The pictures of this run are gone: only the last 90 s are kept. "
-                         "Make the video straight after the run.")
+        raise SystemExit("The pictures of this run are gone: only the last 90 s are kept, "
+                         "in memory. Make the video straight after the run.")
 
     seconds = (int(pictures[-1].stem) - int(pictures[0].stem)) / 1000
     fps = max(1.0, (len(pictures) - 1) / seconds)          # The real picture rate
@@ -58,7 +62,7 @@ def main():
     first = cv2.imread(str(pictures[0]))
     video = cv2.VideoWriter(str(output), cv2.VideoWriter_fourcc(*"mp4v"), fps,
                             (first.shape[1], first.shape[0]))
-    detector = LaneDetector(FOLDER / "lane_calibration.json", 1)
+    detector = LaneDetector(FOLDER / "lane_calibration.json", 1, live_tilt=True)  # As the car saw it
 
     for picture in pictures:
         frame = cv2.imread(str(picture))

@@ -24,6 +24,7 @@ gyro. The car stops if the lane is lost for LOST_TIME seconds.
 """
 import argparse
 import json
+import math
 import os
 import select
 import signal
@@ -33,6 +34,8 @@ import termios
 import time
 import tty
 from pathlib import Path
+
+from ekf import LaneEkf
 
 # ---------- Settings to tune ----------
 SPEED = 800        # Forward speed, encoder ticks per second
@@ -44,16 +47,20 @@ MAX_TIME = 30      # Stop after this many seconds of driving, even on the lane
 RESUME_TIME = 0.5  # After losing the lane, go on once it is seen this long...
 RESUME_OFFSET = 0.15   # ...with the car at most this far from the centre (m)
 RESUME_HEADING = 20    # ...and pointing at most this many degrees off the lane
-# End of the lane: the camera sees the floor only from about 20 cm ahead, so when the
-# tape leaves the picture the car is not at its end yet. If the tape was seen getting
-# shorter (ending closer than END_REACH) while the car was on the centre, the car goes
-# straight on with the gyro for the rest of the tape, then stops. The camera measures
-# the speed from how fast the tape end comes closer, so no encoders are needed.
-END_REACH = 0.45   # m: tape seen ending closer than this means the lane ends
+# End of the lane: the camera sees the floor only from about 20 cm ahead, and the
+# short tape ends near the end are easy to misread. So as soon as the tape is seen
+# ending less than END_SPAN past the nearest floor the camera sees, and that end keeps coming closer (so it is not a gap
+# or something lying on the tape far ahead), the car stops steering by camera and goes
+# straight on with the gyro until the camera is END_EXTRA past the tape end, then stops.
+# The distance is turned into time with the wheel speed. If the tape turns out to go
+# on, the car follows it again.
+END_SPAN = 0.40    # m: tape seen ending this little past the nearest floor in view = lane end
 END_OFFSET = 0.08  # m: ...and the car was this close to the centre
-END_EXTRA = 0.40   # m: the camera goes this far past the tape end (--end-extra)
+END_EXTRA = 0.20   # m: the camera goes this far past the tape end (--end-extra)
 END_COAST = 0.05   # m: the car rolls about this far after the motors stop
-END_TIME = 1.5     # s: used instead if the speed could not be measured
+CAMERA_AHEAD = 0.15  # m from the rear axle (driven wheels) to the camera. Measure it.
+TICKS_PER_M = 2000 # Encoder ticks per metre of travel: at 250 ticks/s the camera saw the
+                   # tape end come closer at about 12.5 cm/s. Measure it to make the stop exact.
 # One tape: if only one tape is in view, the camera works out the lane centre from it
 # (the lane is 40 cm wide) and the car steers so both tapes come back into view.
 # It may drive on one tape for at most ONE_TAPE_TIME seconds, then it pauses.
@@ -73,14 +80,28 @@ parser.add_argument("port", nargs="?", default="/dev/ttyUSB0")
 parser.add_argument("--lanes", choices=("1", "2"), default="2")
 parser.add_argument("--speed", type=float, default=SPEED, help="ticks per second")
 parser.add_argument("--show", action="store_true", help="also print the ESP data")
+parser.add_argument("--image", help="bench test: use this saved picture instead of the camera")
+parser.add_argument("--ekf", action="store_true",
+                    help="steer from the Kalman filter (wheels + gyro + camera); now the default")
+parser.add_argument("--no-ekf", action="store_true",
+                    help="steer from the camera alone (the old way)")
 parser.add_argument("--max-time", type=float, default=MAX_TIME, help="seconds before it stops")
 parser.add_argument("--end-extra", type=float, default=END_EXTRA,
                     help="metres to drive past the last seen tape end (can be negative)")
 parser.add_argument("--web", type=int, default=8080, metavar="PORT",
                     help="live camera page at http://<pi address>:PORT (0 = off)")
+parser.add_argument("--fixed-calibration", action="store_true",
+                    help="the camera does not correct its tilt and height while driving")
 parser.add_argument("--window", action="store_true",
                     help="show the camera window (needs a screen; slows the camera over SSH)")
 ARGS = parser.parse_args()
+# The motors reach only about 760 ticks/s at full power. Steering speeds one wheel up
+# and slows the other, so above about 600 both wheels are already at full power and the
+# car cannot turn at all: it drifts straight off the lane (seen at --speed 1800 and 2000).
+MAX_SPEED = 600
+if ARGS.speed > MAX_SPEED:
+    print(f"--speed {ARGS.speed:.0f} is more than the motors can do and still steer: using {MAX_SPEED}")
+    ARGS.speed = MAX_SPEED
 
 
 def open_port():
@@ -97,6 +118,8 @@ def start_camera():
     program = FOLDER / "camera_lanes.py"
     options = ["--lanes", ARGS.lanes, "--pi", "--record", "--web", str(ARGS.web)]
     options += [] if ARGS.window else ["--no-window"]
+    options += ["--fixed-calibration"] if ARGS.fixed_calibration else []
+    options += ["--image", ARGS.image] if ARGS.image else []
     return subprocess.Popen([sys.executable, str(program)] + options,
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
 
@@ -113,6 +136,34 @@ def turn_command(offset, heading):
     """Steering law: turn towards the lane centre, left is positive."""
     turn = -(K_OFFSET * offset * 100 + K_HEADING * heading * 57.2958)
     return max(-MAX_TURN, min(MAX_TURN, turn))
+
+
+def lane_end_distance():
+    """Metres ahead of the camera: a tape end closer than this means the lane ends.
+    The camera sees the floor only from a distance that depends on its tilt."""
+    import numpy
+    from lane_detector import nearest_floor
+    try:
+        config = json.loads((FOLDER / "lane_calibration.json").read_text())
+        return nearest_floor(numpy.array(config["pixel_to_ground_m"]), config["image_size"]) + END_SPAN
+    except (OSError, ValueError, KeyError):
+        return 0.25 + END_SPAN
+
+
+def tape_end_speed(tape_end):
+    """How fast the tape end comes closer (m/s), from the last second of readings."""
+    if len(tape_end) < 5 or tape_end[-1][0] - tape_end[0][0] < 0.3:
+        return 0.0
+    (t0, r0), (t1, r1) = tape_end[0], tape_end[-1]
+    return (r0 - r1) / (t1 - t0)
+
+
+def finish_time(reach, seen_age, end_extra, speed_ticks):
+    """Seconds to go straight on so the camera stops end_extra past the tape end.
+    The car's speed comes from the wheel speed, which the ESP holds steady."""
+    speed = speed_ticks / TICKS_PER_M
+    wait = (reach + end_extra - END_COAST) / speed - seen_age  # It drove on since that picture
+    return max(0.0, min(wait, 10.0)), speed
 
 
 def low_voltage_file():
@@ -143,14 +194,18 @@ class RunLog:
         self.path = LOG_FOLDER / time.strftime("run_%Y%m%d_%H%M%S.csv")
         self.file = open(self.path, "w")
         self.file.write("time_s,state,offset_cm,heading_deg,speed_cmd,turn_cmd,"
-                        "left_speed,right_speed,yaw_deg,yaw_rate,left_pwm,right_pwm,clock_ms,low_voltage\n")
+                        "left_speed,right_speed,yaw_deg,yaw_rate,left_pwm,right_pwm,clock_ms,low_voltage,"
+                        "camera_offset_cm,camera_heading_deg\n")
         self.start = time.monotonic()
 
-    def row(self, state, offset, heading, speed, turn, esp):
+    def row(self, state, offset, heading, speed, turn, esp, camera=None):
+        """offset and heading are what the steering used; camera is the camera's own
+        (offset, heading) when the Kalman filter steers."""
         values = [f"{time.monotonic() - self.start:.2f}", state,
                   "" if offset is None else f"{offset * 100:.1f}",
                   "" if heading is None else f"{heading * 57.3:.1f}", f"{speed:.0f}", f"{turn:.1f}"]
-        self.file.write(",".join(values + esp + [f"{time.time() * 1000:.0f}", low_voltage()]) + "\n")
+        extra = [f"{camera[0] * 100:.1f}", f"{camera[1] * 57.3:.1f}"] if camera else ["", ""]
+        self.file.write(",".join(values + esp + [f"{time.time() * 1000:.0f}", low_voltage()] + extra) + "\n")
         self.file.flush()           # So the log survives if the Pi loses power
 
     def close(self):
@@ -205,6 +260,12 @@ def main():
     log = None            # RunLog while driving
     esp = [""] * 6        # Newest ESP data: left/right speed, yaw, yaw rate, left/right PWM
     tape_end = []         # (time, reach) while the end of the tape is in view
+    end_reach = lane_end_distance()
+    from lane_detector import Y_MEASURE
+    ekf = None if ARGS.no_ekf else LaneEkf(CAMERA_AHEAD + Y_MEASURE)
+    print("Steering: Kalman filter (wheels + gyro + camera)" if ekf else
+          "Steering: camera alone (--no-ekf)")
+    wheels = None         # Last encoder counts and gyro heading, for the filter
     two_tapes_time = 0.0  # When both tapes were last seen
     target = None         # Lane number being followed
     driving = False
@@ -236,12 +297,15 @@ def main():
                             found_since = now
                         offsets = [float(v) - center_offset for v in parts[2].split(",")]
                         lane = (offsets, float(parts[3]) - center_heading, now, float(parts[4]))
+                        if ekf and driving and not paused and finish_until is None:
+                            ekf.correct(lane[0][target - 1], lane[1])
                         if int(parts[5]) >= 2:
                             two_tapes_time = now
-                        if lane[3] < END_REACH + 0.2:
-                            tape_end = [p for p in tape_end if now - p[0] < 1.0] + [(now, lane[3])]
-                        else:
-                            tape_end = []
+                        # The last second of close tape-end readings. A single far reading
+                        # (a dark mark past the tape end) does not clear them.
+                        tape_end = [p for p in tape_end if now - p[0] < 1.0]
+                        if lane[3] < end_reach + 0.10:
+                            tape_end.append((now, lane[3]))
 
             # ----- ESP -----
             if port in readable:
@@ -254,6 +318,12 @@ def main():
                         fields = text.split(",")
                         if len(fields) == 10:
                             esp = fields[4:10]
+                            if ekf:
+                                counts = (int(fields[2]), int(fields[3]), float(fields[6]))
+                                if wheels:
+                                    travel = ((counts[0] - wheels[0]) + (counts[1] - wheels[1])) / 2
+                                    ekf.predict(travel / TICKS_PER_M, math.radians(counts[2] - wheels[2]))
+                                wheels = counts
                         if not ready:
                             ready = True
                             fields = text.split(",")
@@ -267,6 +337,8 @@ def main():
                     elif text == "READY":
                         ready = True
                         print("READY. Type center, start, stop or quit")
+                    elif text.startswith("U,"):
+                        pass                      # Ultrasonic distance (task2 sketch), not used here
                     elif text:
                         print("ESP:", text)
 
@@ -296,6 +368,8 @@ def main():
                         driving = True
                         paused = False
                         finish_until = None
+                        if ekf:
+                            ekf.state = None
                         if log:
                             log.close()
                         log = RunLog()
@@ -338,6 +412,11 @@ def main():
                     driving = False
                     os.write(port, b"V 0 0\n")
                     print(f"STOPPED: {ARGS.max_time:.0f} s are up (change with --max-time)")
+                elif finish_until is not None and lane is not None and now - lane[2] < LOST_TIME \
+                        and lane[3] > end_reach + 0.10 and now - two_tapes_time < LOST_TIME \
+                        and (not tape_end or now - tape_end[-1][0] > 0.5):
+                    finish_until = None           # Both tapes reach far again: not the end
+                    print("The tape goes on: following it again")
                 elif finish_until is not None:
                     if now < finish_until:
                         os.write(port, f"V {ARGS.speed:.0f} 0\n".encode())  # Straight, gyro holds it
@@ -348,23 +427,21 @@ def main():
                         print("STOPPED: end of the lane")
                 elif lane is None or now - lane[2] > LOST_TIME or \
                         (not paused and now - two_tapes_time > ONE_TAPE_TIME):
-                    ended = (lane is not None and not paused and lane[3] < END_REACH
+                    # The tape end was seen close and coming closer just before it was lost
+                    ended = (lane is not None and not paused and tape_end
+                             and now - tape_end[-1][0] < 0.5 and tape_end[-1][1] < end_reach
                              and abs(lane[0][target - 1]) < END_OFFSET)
                     if ended:
-                        distance = lane[3] + ARGS.end_extra - END_COAST
-                        speed = 0.0
-                        if len(tape_end) >= 5:
-                            (t0, r0), (t1, r1) = tape_end[0], tape_end[-1]
-                            speed = (r0 - r1) / (t1 - t0) if t1 > t0 else 0.0
-                        # The car already drove on since the last picture with the tape
-                        wait = distance / speed - (now - lane[2]) if speed > 0.03 else END_TIME
-                        wait = max(0.0, min(wait, 8.0))
+                        reach = tape_end[-1][1]
+                        wait, speed = finish_time(reach, now - tape_end[-1][0], ARGS.end_extra, ARGS.speed)
                         finish_until = now + wait
-                        print(f"The tape ends {lane[3] * 100:.0f} cm ahead: going straight on for "
+                        print(f"The tape ends {reach * 100:.0f} cm ahead: going straight on for "
                               f"{wait:.1f} s (speed {speed * 100:.0f} cm/s)")
                         continue
                     os.write(port, b"V 0 0\n")
                     log.row("lost", None, None, 0, 0, esp)
+                    if ekf:
+                        ekf.state = None          # Start again from the camera when the lane is back
                     if not paused:
                         paused = True
                         print("PAUSED: the camera lost the lane. It goes on by itself when "
@@ -379,11 +456,25 @@ def main():
                             abs(heading * 57.3) < RESUME_HEADING:
                         paused = False
                         print("The lane is back, going on")
+                elif (tape_end and now - tape_end[-1][0] < 0.2 and tape_end[-1][1] < end_reach
+                      and tape_end_speed(tape_end) > 0.03
+                      and abs(lane[0][target - 1]) < END_OFFSET
+                      and now - two_tapes_time < LOST_TIME):
+                    # The tape end is close and coming closer: finish straight on
+                    reach = tape_end[-1][1]
+                    wait, speed = finish_time(reach, now - tape_end[-1][0], ARGS.end_extra, ARGS.speed)
+                    finish_until = now + wait
+                    print(f"The tape ends {reach * 100:.0f} cm ahead: going straight on for "
+                          f"{wait:.1f} s (speed {speed * 100:.0f} cm/s)")
                 else:
                     offset, heading = lane[0][target - 1], lane[1]
+                    seen = None                   # The camera's own reading, logged when the EKF steers
+                    if ekf and ekf.state is not None:
+                        seen = (offset, heading)
+                        offset, heading = ekf.lane_reading()
                     turn = turn_command(offset, heading)
                     os.write(port, f"V {ARGS.speed:.0f} {turn:.1f}\n".encode())
-                    log.row("follow", offset, heading, ARGS.speed, turn, esp)
+                    log.row("follow", offset, heading, ARGS.speed, turn, esp, seen)
                     if now - last_status >= 1:
                         last_status = now
                         print(f"offset {offset * 100:+.1f} cm | heading {heading * 57.3:+.1f} deg "

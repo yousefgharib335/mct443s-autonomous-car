@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>car_ros</name>
+  <version>1.0.0</version>
+  <description>ROS 2 nodes for the real lane-following car (MCT443s): robot driver,
+    lane detection, obstacle detection, localization (EKF) and motion controller.</description>
+  <maintainer email="team@example.com">MCT443s team</maintainer>
+  <license>MIT</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

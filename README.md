@@ -9,7 +9,7 @@
 | `matlab/` | MATLAB and Simulink simulation of both tasks for the caster car with an EKF, with videos, the optional part of the project. Start with [matlab/README.md](matlab/README.md). |
 | `results/` | Videos, plots, data and ROS node graphs of one recorded simulation run per task, with the caster car. |
 | `cad/` | Autodesk Inventor model of the car. |
-| `hardware/` | Fritzing wiring diagram that matches the ESP32 sketches, and a picture of it. |
+| `hardware/` | Fritzing wiring diagram that matches the ESP32 sketches, and a picture of it. It also shows the ultrasonic sensor and the power bank for the Raspberry Pi. |
 
 The real car is described in [car/README.md](car/README.md). The rest of this
 page is about the simulation.

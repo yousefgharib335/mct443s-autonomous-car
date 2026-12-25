@@ -10,4 +10,4 @@
 8. **Tests.** Added checks for the ultrasonic, the camera correction, IMU and encoder errors, and the LiDAR option.
 9. **Video.** `recordVideo.m` makes a video of a saved run.
 10. **EKF.** An Extended Kalman Filter now corrects the position by default, with the equations and noise numbers of the ROS 2 simulation. `p.poseEstimator = 'fixed'` brings the fixed camera gains back.
-11. **Caster.** The front of the car is a ball caster, as in `caster cad for ros.iam`. It is drawn in the video. The motion is the same, because the model has no front wheel physics.
+11. **Caster.** The front of the car is a ball caster, as in `caster cad for ros.iam`. It is drawn in the video. It does not change the motion, because the model has no caster physics.

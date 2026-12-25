@@ -186,15 +186,16 @@ where the CAD has it, so the picture shows it at the CAD height and angle.
 
 From 7.9 cm and 15 degrees, this view shows both tapes from about 0.53 m ahead
 of the lens. In the last 0.9 m the tape has already left the view, so the car
-holds its lane with the gyro and wheel odometry. In a Task 2 run of the earlier 4 wheel car, both tapes were in
-view whenever the car followed a lane. They were not both in view for parts of
-each lane change, which the car drives on gyro and wheel odometry:
+holds its lane with the gyro and wheel odometry. In the recorded Task 2 run
+(`results/data/task2/`), both tapes were in view whenever the car followed a
+lane. They were not both in view for parts of each lane change, which the car
+drives on gyro and wheel odometry:
 
-| Both tapes not seen | 56 degrees | 85 degrees |
-| --- | ---: | ---: |
-| First lane change, longest stretch | 0.67 m | 0.26 m |
-| Second lane change, longest stretch | 0.54 m | 0.47 m |
-| Before the finish | 0.87 m | 0.57 m |
+| Both tapes not seen | Distance |
+| --- | ---: |
+| First lane change, longest stretch | 0.60 m |
+| Second lane change, longest stretch | 0.47 m |
+| Before the finish | 0.88 m |
 
 ### Car model
 

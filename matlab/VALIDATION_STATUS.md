@@ -51,7 +51,7 @@ different noise and compares them with the true position. Average RMS error:
 
 ## Limits
 
-- **The caster does not change the motion here.** The model moves the car from its two driven wheels only, and treats the front as a free support. A version with two front wheels would give the same numbers. The Gazebo simulation is the one that models the ball.
+- **The caster does not change the motion here.** The model moves the car from its two driven wheels only, and treats the front as a free support. The Gazebo simulation is the one that models the ball.
 - The car moves ideally: no wheel slip and no friction in the caster. The encoder errors are only in the readings.
 - Motor values, IMU noise, encoder errors and ultrasonic noise are assumptions, not measurements of the car.
 - Counting whole encoder ticks is left out. One tick is 0.5 mm and the error does not add up.

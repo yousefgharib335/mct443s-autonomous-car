@@ -1,4 +1,4 @@
-# Simulation results, caster version, 23 December 2026
+# Simulation results, 23 December 2026
 
 One recorded run of each task in Gazebo with ROS 2 Jazzy, at 0.15 m/s with
 sensor and encoder noise on. The position estimate comes from the EKF, the

@@ -2,6 +2,8 @@
 
 This is the car with one ball caster at the front.
 
+![The caster car from the front, the inside, and from below](caster%20car.png)
+
 | File | Contents |
 | --- | --- |
 | `caster car.iam` | Car assembly with the electronics. |
